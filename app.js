@@ -46,7 +46,7 @@ const esborrarLlibreBD = (id) => tx(['llibres', 'portades'], 'readwrite', t => {
 
 let llibres = [];
 let ambPortada = new Set();       // ids dels llibres que tenen portada
-const filtre = { estat: 'Llegit', tipus: 'Llibre', text: '', ordre: 'titol' };
+const filtre = { estat: 'Llegit', tipus: 'Llibre', text: '', ordre: 'titol', categoria: '', serie: '' };
 const urlsPortades = new Map();   // id -> URL de la imatge ja carregada
 let actual = null;                // llibre que es mostra a la fitxa
 let editant = null;               // còpia del llibre que s'edita
@@ -187,7 +187,7 @@ async function buscarPerText(text, autor) {
 /* ===================== Navegació ===================== */
 // Cada pantalla queda a l'historial perquè el botó "enrere" del mòbil funcioni.
 
-const vistes = ['llista', 'fitxa', 'form', 'menu', 'escaner', 'cercaweb', 'senseportada'];
+const vistes = ['llista', 'fitxa', 'form', 'menu', 'escaner', 'cercaweb', 'senseportada', 'estadistiques'];
 
 function mostrarVista(nom) {
   vistes.forEach(v => { $('#vista-' + v).hidden = (v !== nom); });
@@ -209,6 +209,7 @@ function pintarVista(estat) {
   if (v === 'form' && !editant) return pintarVista({});
   if (v === 'menu') pintarMenu();
   if (v === 'senseportada') pintarSensePortada();
+  if (v === 'estadistiques') pintarEstadistiques();
   if (v === 'escaner') { mostrarVista(v); return iniciarCamera(); }
   mostrarVista(v);
 }
@@ -220,7 +221,7 @@ window.addEventListener('popstate', e => {
 
 document.querySelectorAll('[data-tornar]').forEach(b => b.addEventListener('click', () => history.back()));
 
-function tancarModals() { $('#full-afegir').hidden = true; $('#panell-portades').hidden = true; }
+function tancarModals() { $('#full-afegir').hidden = true; $('#panell-portades').hidden = true; $('#panell-filtres').hidden = true; }
 
 /* ===================== Llista ===================== */
 
@@ -235,6 +236,8 @@ function llibresFiltrats(ambEstat = true) {
   return llibres.filter(ll =>
     (!ambEstat || !filtre.estat || ll.estat === filtre.estat) &&
     (!filtre.tipus || ll.tipus === filtre.tipus) &&
+    (!filtre.categoria || (ll.categories || []).includes(filtre.categoria)) &&
+    (!filtre.serie || ll.serie === filtre.serie) &&
     (!t || normalitzar([ll.titol, (ll.autors || []).join(' '), ll.serie].join(' ')).includes(t))
   );
 }
@@ -242,6 +245,7 @@ function llibresFiltrats(ambEstat = true) {
 function ordenar(llista) {
   const o = filtre.ordre;
   return llista.sort((a, b) => {
+    if (filtre.serie) return (a.numSerie ?? 9999) - (b.numSerie ?? 9999) || colla.compare(a.titol, b.titol);
     if (o === 'autor') return colla.compare(cognom(a), cognom(b)) || colla.compare(a.titol, b.titol);
     if (o === 'nota') return (b.nota ?? -1) - (a.nota ?? -1) || colla.compare(a.titol, b.titol);
     if (o === 'lectura') return (b.dataFinal || '').localeCompare(a.dataFinal || '') || colla.compare(a.titol, b.titol);
@@ -288,6 +292,7 @@ function pintarLlista() {
   });
 
   document.querySelectorAll('#selector-tipus button').forEach(b => b.classList.toggle('actiu', b.dataset.tipus === filtre.tipus));
+  pintarXips();
   $('#buit').hidden = llibres.length > 0;
   const graella = $('#graella');
   graella.classList.toggle('mode-llista', modeVista === 'llista');
@@ -298,7 +303,7 @@ function pintarLlista() {
     const b = document.createElement('button');
     b.className = 'targeta';
     const serie = ll.serie ? ll.serie + (ll.numSerie != null ? ' #' + ll.numSerie : '') : '';
-    const marca = ll.estat === 'Llegit' ? '<span class="marca-llegit" aria-label="Llegit">✓</span>' : '';
+    const marca = ll.estat === 'Llegit' ? '<span class="marca-llegit" aria-label="Llegit"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '';
     b.innerHTML = `<div class="coberta" data-id="${esc(ll.id)}"><div class="sense">${esc(ll.titol)}</div>${marca}</div>
       <div class="textos"><div class="t">${esc(ll.titol)}</div>
       <div class="a">${esc((ll.autors || []).join(', '))}</div>
@@ -318,7 +323,8 @@ $('#pestanyes').addEventListener('click', e => {
 $('#cerca').addEventListener('input', e => { filtre.text = e.target.value; pintarLlista(); });
 $('#selector-tipus').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || filtre.tipus === b.dataset.tipus) return;
-  filtre.tipus = b.dataset.tipus; mostrarVista.scrollLlista = 0; pintarLlista(); window.scrollTo(0, 0);
+  filtre.tipus = b.dataset.tipus; filtre.categoria = ''; filtre.serie = '';
+  mostrarVista.scrollLlista = 0; pintarLlista(); window.scrollTo(0, 0);
 });
 $('#ordre').addEventListener('change', e => { filtre.ordre = e.target.value; pintarLlista(); });
 $('#btn-menu').addEventListener('click', () => anarA('menu'));
@@ -328,6 +334,51 @@ $('#commutador-vista').addEventListener('click', e => {
   desarPreferencia('modeVista', modeVista);
   pintarLlista();
 });
+
+
+/* ===================== Filtres per categoria i sèrie ===================== */
+
+function pintarXips() {
+  const xips = [];
+  if (filtre.categoria) xips.push(['categoria', filtre.categoria]);
+  if (filtre.serie) xips.push(['serie', 'Sèrie: ' + filtre.serie]);
+  $('#xips').hidden = !xips.length;
+  $('#xips').innerHTML = xips.map(([k, t]) => `<button data-treure="${k}">${esc(t)} <span aria-hidden="true">✕</span></button>`).join('');
+  $('#filtres-compte').textContent = xips.length ? xips.length : '';
+  $('#btn-filtres').classList.toggle('actiu', xips.length > 0);
+}
+
+$('#xips').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  filtre[b.dataset.treure] = ''; pintarLlista();
+});
+
+function opcions(select, mapa, totes, actual) {
+  const claus = [...mapa.keys()].sort(colla.compare);
+  select.innerHTML = `<option value="">${totes}</option>` +
+    claus.map(c => `<option value="${esc(c)}"${c === actual ? ' selected' : ''}>${esc(c)} (${mapa.get(c)})</option>`).join('');
+}
+
+function omplirFiltres() {
+  const delTipus = llibres.filter(l => l.tipus === filtre.tipus);
+  const cats = new Map(), series = new Map();
+  delTipus.forEach(l => {
+    (l.categories || []).forEach(c => cats.set(c, (cats.get(c) || 0) + 1));
+    if (l.serie) series.set(l.serie, (series.get(l.serie) || 0) + 1);
+  });
+  opcions($('#filtre-categoria'), cats, 'Totes les categories', filtre.categoria);
+  opcions($('#filtre-serie'), series, 'Totes les sèries', filtre.serie);
+}
+
+$('#btn-filtres').addEventListener('click', () => { omplirFiltres(); $('#panell-filtres').hidden = false; });
+$('#btn-filtres-aplicar').addEventListener('click', () => {
+  filtre.categoria = $('#filtre-categoria').value; filtre.serie = $('#filtre-serie').value;
+  $('#panell-filtres').hidden = true; pintarLlista(); window.scrollTo(0, 0);
+});
+$('#btn-filtres-netejar').addEventListener('click', () => {
+  filtre.categoria = ''; filtre.serie = ''; $('#panell-filtres').hidden = true; pintarLlista();
+});
+$('#panell-filtres').addEventListener('click', e => { if (e.target === e.currentTarget) $('#panell-filtres').hidden = true; });
 
 /* ===================== Fitxa ===================== */
 
@@ -762,6 +813,117 @@ function pintarSensePortada() {
 }
 
 $('#btn-senseportada').addEventListener('click', () => anarA('senseportada'));
+
+
+/* ===================== Estadístiques ===================== */
+
+let estTipus = null;   // null = el de la llista on som
+
+function barres(files, opcions = {}) {
+  // files: [{etiqueta, valor, text, id}] -> barres horitzontals amb el valor escrit al costat
+  const max = Math.max(1, ...files.map(f => f.valor));
+  return `<div class="barres">${files.map(f => `
+    <div class="barra-fila"${f.id ? ` data-id="${esc(f.id)}"` : ''}>
+      <span class="barra-etiqueta">${esc(f.etiqueta)}</span>
+      <span class="barra-pista"><span class="barra-ple" style="width:${(f.valor / max * 100).toFixed(1)}%"></span></span>
+      <span class="barra-valor">${esc(f.text ?? f.valor)}</span>
+    </div>`).join('')}</div>`;
+}
+
+const fmt = (n) => Number(n).toLocaleString('ca-ES');
+const mitjana = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+const notaText = (n) => n == null ? '–' : n.toLocaleString('ca-ES', { maximumFractionDigits: 1 });
+
+function pintarEstadistiques() {
+  if (estTipus === null) estTipus = filtre.tipus;
+  document.querySelectorAll('#est-tipus button').forEach(b => b.classList.toggle('actiu', b.dataset.tipus === estTipus));
+  const tots = llibres.filter(l => l.tipus === estTipus);
+  const llegits = tots.filter(l => l.estat === 'Llegit');
+  const n = (e) => tots.filter(l => l.estat === e).length;
+  const ambPag = llegits.filter(l => l.pagines);
+  const pagines = ambPag.reduce((s, l) => s + l.pagines, 0);
+  const notes = llegits.filter(l => l.nota != null).map(l => l.nota);
+  let html = '';
+
+  // ---- Resum
+  html += `<h3>Resum</h3><div class="xifres">
+    <div><b>${fmt(llegits.length)}</b><span>llegits</span></div>
+    <div><b>${fmt(n('Pendent'))}</b><span>pendents</span></div>
+    <div><b>${fmt(n('Vull aconseguir-lo'))}</b><span>per aconseguir</span></div>
+    <div><b>${fmt(pagines)}</b><span>pàgines llegides</span></div>
+    <div><b>${notaText(mitjana(notes))}</b><span>nota mitjana</span></div>
+    <div><b>${fmt(tots.filter(l => l.format === 'Ebook').length)}</b><span>ebooks</span></div>
+  </div>`;
+  const notesResum = [];
+  if (ambPag.length < llegits.length) notesResum.push(`Les pàgines compten ${fmt(ambPag.length)} dels ${fmt(llegits.length)} llegits; la resta no en tenen.`);
+  if (notesResum.length) html += `<p class="nota">${notesResum.join(' ')}</p>`;
+
+  // ---- Per any (segons la data d'acabat)
+  const ambData = llegits.filter(l => l.dataFinal);
+  html += `<h3>Per any</h3>`;
+  if (!ambData.length) html += `<p class="nota">Cap llibre llegit té data d'acabat.</p>`;
+  else {
+    const perAny = new Map();
+    ambData.forEach(l => {
+      const a = l.dataFinal.slice(0, 4);
+      const x = perAny.get(a) || { n: 0, p: 0 }; x.n++; x.p += l.pagines || 0; perAny.set(a, x);
+    });
+    const avui = new Date();
+    const anyActual = String(avui.getFullYear()), anyPassat = String(avui.getFullYear() - 1);
+    const mesDia = avui.toISOString().slice(5, 10);
+    const aquest = perAny.get(anyActual)?.n || 0;
+    const passatFinsAvui = ambData.filter(l => l.dataFinal.startsWith(anyPassat) && l.dataFinal.slice(5, 10) <= mesDia).length;
+    html += `<p class="destacat">Aquest any portes <b>${fmt(aquest)}</b> ${aquest === 1 ? 'llibre' : 'llibres'}.
+      L'any passat, a aquestes alçades, en portaves <b>${fmt(passatFinsAvui)}</b>.</p>`;
+    const anys = [...perAny.keys()].sort().reverse();
+    html += barres(anys.map(a => ({ etiqueta: a, valor: perAny.get(a).n,
+      text: `${perAny.get(a).n} · ${fmt(perAny.get(a).p)} pàg.` })));
+    html += `<p class="nota">Només compten els ${fmt(ambData.length)} llegits que tenen data d'acabat. ${fmt(llegits.length - ambData.length)} llegits no en tenen.</p>`;
+  }
+
+  // ---- Autors
+  const perAutor = new Map();
+  llegits.forEach(l => (l.autors || []).forEach(a => {
+    const x = perAutor.get(a) || { n: 0, notes: [] }; x.n++; if (l.nota != null) x.notes.push(l.nota); perAutor.set(a, x);
+  }));
+  const autors = [...perAutor.entries()].sort((a, b) => b[1].n - a[1].n || colla.compare(a[0], b[0])).slice(0, 10);
+  html += `<h3>Autors més llegits</h3>`;
+  html += autors.length ? barres(autors.map(([a, x]) => ({ etiqueta: a, valor: x.n,
+    text: `${x.n}${x.notes.length ? ' · ★ ' + notaText(mitjana(x.notes)) : ''}` }))) : '<p class="nota">Encara no hi ha llegits.</p>';
+
+  // ---- Categories
+  const perCat = new Map();
+  llegits.forEach(l => (l.categories || []).forEach(c => perCat.set(c, (perCat.get(c) || 0) + 1)));
+  const cats = [...perCat.entries()].sort((a, b) => b[1] - a[1] || colla.compare(a[0], b[0])).slice(0, 10);
+  html += `<h3>Categories més llegides</h3>`;
+  html += cats.length ? barres(cats.map(([c, v]) => ({ etiqueta: c, valor: v }))) : '<p class="nota">Cap llegit té categoria.</p>';
+
+  // ---- Notes
+  html += `<h3>Notes</h3>`;
+  const valors = [5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5];
+  const files = valors.map(v => ({ etiqueta: estrelles(v), valor: llegits.filter(l => l.nota === v).length }))
+    .filter(f => f.valor > 0);
+  const sense = llegits.filter(l => l.nota == null).length;
+  if (sense) files.push({ etiqueta: 'Sense nota', valor: sense });
+  html += files.length ? barres(files) : '<p class="nota">Encara no hi ha llegits.</p>';
+
+  const millors = llegits.filter(l => l.nota === 5).sort((a, b) => colla.compare(a.titol, b.titol));
+  if (millors.length) {
+    html += `<h3>Els teus 5 estrelles (${millors.length})</h3><div class="resultats">${millors.map(l => `
+      <button class="resultat" data-id="${esc(l.id)}"><div><div class="t">${esc(l.titol)}</div>
+      <div class="a">${esc((l.autors || []).join(', '))}</div></div></button>`).join('')}</div>`;
+  }
+
+  $('#est-contingut').innerHTML = html;
+  $('#est-contingut').querySelectorAll('.resultat[data-id]').forEach(b =>
+    b.addEventListener('click', () => anarA('fitxa', { id: b.dataset.id })));
+}
+
+$('#est-tipus').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  estTipus = b.dataset.tipus; pintarEstadistiques();
+});
+$('#btn-estadistiques').addEventListener('click', () => { estTipus = null; anarA('estadistiques'); });
 
 /* ===================== Menú: còpia de seguretat ===================== */
 

@@ -168,8 +168,41 @@ html, body { overflow-x: hidden; }
 /* Marca de llegit sobre la portada */
 .targeta .coberta { position: relative; }
 .marca-llegit { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: 42%; aspect-ratio: 1; border-radius: 50%; background: rgba(46, 125, 50, .85);
-  color: #fff; font-weight: 700; font-size: clamp(1rem, 9vw, 2.6rem); line-height: 1;
-  display: flex; align-items: center; justify-content: center;
-  border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); pointer-events: none; }
-.mode-llista .marca-llegit { font-size: 1.1rem; border-width: 2px; width: 60%; }
+  width: 34%; aspect-ratio: 1; border-radius: 50%; background: rgba(255, 255, 255, .35);
+  display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.marca-llegit svg { width: 72%; height: 72%; fill: none; stroke: #fff; stroke-width: 3.4;
+  stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px rgba(0,0,0,.55)); }
+.mode-llista .marca-llegit { width: 50%; }
+
+/* Botó de filtres i xips */
+.btn-filtres { position: relative; border: 0; background: #435761; border-radius: 6px; padding: 4px 10px;
+  display: flex; align-items: center; flex: 0 0 auto; }
+.btn-filtres svg { fill: #cfd8dc; }
+.btn-filtres.actiu { background: #fff; }
+.btn-filtres.actiu svg { fill: var(--principal); }
+#filtres-compte { position: absolute; top: -5px; right: -5px; background: var(--accent); color: #fff; border-radius: 9px;
+  font-size: .7rem; min-width: 17px; height: 17px; line-height: 17px; text-align: center; }
+#filtres-compte:empty { display: none; }
+.xips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.xips button { border: 0; background: #fff; color: var(--principal); border-radius: 14px; padding: 4px 10px; font-size: .85rem; }
+.camp { display: flex; flex-direction: column; gap: 4px; color: var(--suau); font-size: .9rem; }
+.camp select { padding: 10px; border: 1px solid var(--vora); border-radius: 8px; background: var(--paper); color: var(--text); font-size: 1rem; }
+
+/* Estadístiques */
+.estadistiques { padding: 12px 16px 40px; }
+.estadistiques h3 { margin: 24px 0 10px; font-size: 1.05rem; }
+.segments { display: flex; background: #e4ded2; border-radius: 8px; padding: 3px; }
+.segments button { flex: 1; border: 0; background: none; padding: 8px; border-radius: 6px; color: var(--suau); font-weight: 600; }
+.segments button.actiu { background: var(--paper); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.xifres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.xifres div { background: var(--paper); border-radius: 8px; padding: 10px 6px; text-align: center; }
+.xifres b { display: block; font-size: 1.35rem; }
+.xifres span { font-size: .75rem; color: var(--suau); }
+.destacat { background: var(--paper); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; }
+.barres { display: flex; flex-direction: column; gap: 6px; }
+.barra-fila { display: grid; grid-template-columns: minmax(70px, 38%) 1fr auto; align-items: center; gap: 8px; font-size: .88rem; }
+.barra-etiqueta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barra-pista { height: 14px; }
+.barra-ple { display: block; height: 100%; min-width: 2px; background: var(--principal); border-radius: 0 4px 4px 0; }
+.barra-valor { color: var(--suau); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.estadistiques .nota { margin-top: 8px; }
