@@ -288,7 +288,7 @@ function pintarLlista() {
   $('#buit').hidden = llibres.length > 0;
   const graella = $('#graella');
   graella.classList.toggle('mode-llista', modeVista === 'llista');
-  $('#btn-vista').textContent = modeVista === 'llista' ? '▦' : '≡';
+  document.querySelectorAll('#commutador-vista button').forEach(b => b.classList.toggle('actiu', b.dataset.mode === modeVista));
   graella.innerHTML = '';
   const frag = document.createDocumentFragment();
   for (const ll of ordenar(llibresFiltrats())) {
@@ -315,8 +315,9 @@ $('#cerca').addEventListener('input', e => { filtre.text = e.target.value; pinta
 $('#filtre-tipus').addEventListener('change', e => { filtre.tipus = e.target.value; pintarLlista(); });
 $('#ordre').addEventListener('change', e => { filtre.ordre = e.target.value; pintarLlista(); });
 $('#btn-menu').addEventListener('click', () => anarA('menu'));
-$('#btn-vista').addEventListener('click', () => {
-  modeVista = modeVista === 'llista' ? 'quadricula' : 'llista';
+$('#commutador-vista').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  modeVista = b.dataset.mode;
   desarPreferencia('modeVista', modeVista);
   pintarLlista();
 });
