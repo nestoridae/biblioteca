@@ -218,3 +218,8 @@ html, body { overflow-x: hidden; }
   padding: 6px 12px; font-size: .9rem; }
 .xips-cat button.triada { background: var(--principal); border-color: var(--principal); color: #fff; }
 .form .fila-isbn .btn-secundari { width: auto; padding: 8px 14px; }
+
+/* Recomanar */
+.recomanar { margin-top: 12px; }
+.targeta { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.targeta img { -webkit-user-drag: none; pointer-events: none; }

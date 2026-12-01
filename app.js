@@ -2,7 +2,7 @@
 
 /* ===================== Protecció contra errors i versions barrejades ===================== */
 
-const VERSIO_APP = '11';
+const VERSIO_APP = '12';
 
 function netejarIRecarregar() {
   // Esborra els fitxers del programa guardats al mòbil (NO les dades dels llibres) i torna a carregar
@@ -364,6 +364,8 @@ function pintarLlista() {
       ${ll.estat === 'Vull aconseguir-lo' && ll.recomanacio ? `<div class="s">${esc(ll.recomanacio)}</div>` : ''}
       ${ll.nota != null ? `<div class="e">${estrelles(ll.nota)}</div>` : ''}</div>`;
     b.addEventListener('click', () => anarA('fitxa', { id: ll.id }));
+    // Mantenir premut: recomanar
+    b.addEventListener('contextmenu', e => { e.preventDefault(); recomanar(ll); });
     frag.appendChild(b);
     if (ambPortada.has(ll.id)) observador.observe(b.querySelector('.coberta'));
   }
@@ -389,6 +391,77 @@ on('#commutador-vista', 'click', e => {
   pintarLlista();
 });
 
+
+
+/* ===================== Recomanar un llibre (targeta per compartir) ===================== */
+
+function carregarImatge(url) {
+  return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+}
+
+async function crearTargeta(ll) {
+  const W = 1080, H = 1350;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f4f1ea'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#2f3e46'; ctx.fillRect(0, 0, W, 520);
+
+  // Portada (o una de generada si no en té)
+  let url = await urlPortada(ll.id), temporal = null;
+  if (!url) { temporal = URL.createObjectURL(await generarPortada(ll.titol, (ll.autors || []).join(', '))); url = temporal; }
+  const img = await carregarImatge(url);
+  if (temporal) URL.revokeObjectURL(temporal);
+  const altP = 760, ampleP = Math.min(620, Math.round(img.naturalWidth * altP / img.naturalHeight));
+  const x = (W - ampleP) / 2, y = 90;
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
+  ctx.fillStyle = '#fff'; ctx.fillRect(x, y, ampleP, altP); ctx.restore();
+  ctx.drawImage(img, x, y, ampleP, altP);
+
+  // Títol, autor i nota
+  ctx.textAlign = 'center'; ctx.fillStyle = '#22282c';
+  let mida = 64, linies;
+  do { ctx.font = `bold ${mida}px system-ui, sans-serif`; linies = partirText(ctx, ll.titol, W - 140); mida -= 4; }
+  while (linies.length > 3 && mida > 36);
+  let yt = y + altP + 110;
+  linies.slice(0, 3).forEach(l => { ctx.fillText(l, W / 2, yt); yt += mida * 1.2; });
+  const autors = (ll.autors || []).join(', ');
+  if (autors) {
+    ctx.font = '42px system-ui, sans-serif'; ctx.fillStyle = '#6b7378';
+    partirText(ctx, autors, W - 140).slice(0, 2).forEach(l => { ctx.fillText(l, W / 2, yt + 10); yt += 52; });
+  }
+  if (ll.nota != null) {
+    ctx.font = '56px system-ui, sans-serif'; ctx.fillStyle = '#e0a100';
+    ctx.fillText(estrelles(ll.nota), W / 2, Math.min(yt + 80, H - 40));
+  }
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.88));
+}
+
+async function recomanar(ll) {
+  if (!ll) return;
+  carregant('Preparant la recomanació...');
+  try {
+    const blob = await crearTargeta(ll);
+    const autors = (ll.autors || []).join(', ');
+    const text = `Et recomano «${ll.titol}»${autors ? ', de ' + autors : ''}.`;
+    const nomFitxer = 'recomanacio-' + normalitzar(ll.titol).replace(/[^a-z0-9]+/g, '-').slice(0, 40) + '.jpg';
+    const fitxer = new File([blob], nomFitxer, { type: 'image/jpeg' });
+    carregant(false);
+    if (navigator.canShare && navigator.canShare({ files: [fitxer] })) {
+      await navigator.share({ files: [fitxer], text, title: ll.titol });
+    } else {
+      // Si el mòbil no pot compartir imatges, la desa a Baixades i comparteix el text
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = nomFitxer;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      if (navigator.share) await navigator.share({ text, title: ll.titol });
+      else avis('Imatge desada a Baixades');
+    }
+  } catch (err) {
+    carregant(false);
+    if (err.name !== 'AbortError') avis('No s\'ha pogut compartir: ' + err.message);
+  }
+}
 
 /* ===================== Compartir la llista Vull ===================== */
 
@@ -474,6 +547,7 @@ async function pintarFitxa() {
     <div class="autors">${esc((ll.autors || []).join(', '))}</div>
     ${ll.nota != null ? `<div class="estrelles">${estrelles(ll.nota)}</div>` : ''}
     <div>${(ll.categories || []).map(c => `<span class="etiqueta">${esc(c)}</span>`).join('')}</div>
+    <button id="btn-recomanar" class="btn-secundari recomanar">Recomanar aquest llibre</button>
     <dl>${files.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     ${ll.comentari ? `<div class="bloc"><b>Comentari</b><br>${esc(ll.comentari).replace(/\n/g, '<br>')}</div>` : ''}
     ${ll.sinopsi ? `<div class="bloc">${esc(ll.sinopsi).replace(/\n/g, '<br>')}</div>` : ''}`;
@@ -481,6 +555,7 @@ async function pintarFitxa() {
 
 on('#btn-editar', 'click', () => obrirFormulari(actual, { desDeFitxa: true }));
 on('#fitxa', 'click', e => {
+  if (e.target.id === 'btn-recomanar') { recomanar(actual); return; }
   if (e.target.id !== 'btn-ja-el-tinc') return;
   conversio = { vull: actual };
   obrirFullAfegir();
