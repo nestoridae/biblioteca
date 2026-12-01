@@ -1,6 +1,6 @@
 // Guarda els fitxers de l'app al mòbil perquè funcioni sense internet.
 // Quan es publiqui una versió nova, cal canviar el número de VERSIO.
-const VERSIO = 'biblioteca-v1';
+const VERSIO = 'biblioteca-v2';
 const FITXERS = ['./', 'index.html', 'estil.css', 'app.js', 'jszip.min.js', 'manifest.json', 'icona-192.png', 'icona-512.png'];
 
 self.addEventListener('install', e => {

@@ -17,7 +17,10 @@
   <header class="capcalera">
     <div class="fila-titol">
       <h1>Biblioteca</h1>
-      <button id="btn-menu" class="btn-icona" aria-label="Menú">☰</button>
+      <div>
+        <button id="btn-vista" class="btn-icona" aria-label="Canviar entre quadrícula i llista">≡</button>
+        <button id="btn-menu" class="btn-icona" aria-label="Menú">☰</button>
+      </div>
     </div>
     <input id="cerca" type="search" placeholder="Cerca per títol, autor o sèrie" autocomplete="off">
     <nav class="pestanyes" id="pestanyes">
@@ -67,11 +70,16 @@
     <button id="btn-desar" class="btn-text">Desar</button>
   </header>
   <form id="form" class="form" autocomplete="off">
+    <div id="form-avis" class="form-avis" hidden></div>
     <div class="form-portada">
       <img id="form-img" alt="">
-      <label class="btn-secundari">Canviar portada
-        <input id="form-fitxer" type="file" accept="image/*" hidden>
-      </label>
+      <div class="botons-portada">
+        <button type="button" id="btn-buscar-portada" class="btn-secundari">Buscar portada</button>
+        <label class="btn-secundari">Foto o galeria
+          <input id="form-fitxer" type="file" accept="image/*" hidden>
+        </label>
+        <button type="button" id="btn-generar-portada" class="btn-secundari">Generar portada</button>
+      </div>
     </div>
     <label>Títol<input name="titol" required></label>
     <label>Autors <small>(separats per comes)</small><input name="autors"></label>
@@ -99,11 +107,59 @@
     </div>
     <div class="dues">
       <label>Pàgines<input name="pagines" inputmode="numeric"></label>
-      <label>ISBN<input name="isbn"></label>
+      <label>ISBN<input name="isbn" inputmode="numeric"></label>
     </div>
     <label>Sinopsi<textarea name="sinopsi" rows="5"></textarea></label>
     <button type="button" id="btn-esborrar" class="btn-perill">Esborrar aquest llibre</button>
   </form>
+</section>
+
+<!-- ESCÀNER -->
+<section id="vista-escaner" class="vista" hidden>
+  <header class="barra">
+    <button class="btn-icona" data-tornar aria-label="Tornar">←</button>
+    <span>Escanejar codi de barres</span><span></span>
+  </header>
+  <div class="escaner">
+    <div class="video-caixa">
+      <video id="video" playsinline muted></video>
+      <div class="guia"></div>
+    </div>
+    <p id="escaner-text" class="nota">Apunta al codi de barres de la contraportada.</p>
+    <div class="fila-isbn">
+      <input id="isbn-manual" inputmode="numeric" placeholder="O escriu l'ISBN">
+      <button id="btn-isbn-manual" class="btn-principal">Buscar</button>
+    </div>
+  </div>
+</section>
+
+<!-- CERCA A INTERNET -->
+<section id="vista-cercaweb" class="vista" hidden>
+  <header class="barra">
+    <button class="btn-icona" data-tornar aria-label="Tornar">←</button>
+    <span id="cercaweb-titol">Buscar llibre</span><span></span>
+  </header>
+  <div class="cercaweb">
+    <div class="fila-isbn">
+      <input id="cercaweb-text" type="search" placeholder="Títol i autor, o ISBN">
+      <button id="btn-cercaweb" class="btn-principal">Buscar</button>
+    </div>
+    <p id="cercaweb-estat" class="nota"></p>
+    <div id="cercaweb-resultats" class="resultats"></div>
+    <button id="btn-cercaweb-ma" class="btn-secundari" hidden>No hi és: afegir-lo a mà</button>
+  </div>
+</section>
+
+<!-- SENSE PORTADA -->
+<section id="vista-senseportada" class="vista" hidden>
+  <header class="barra">
+    <button class="btn-icona" data-tornar aria-label="Tornar">←</button>
+    <span>Llibres sense portada</span><span></span>
+  </header>
+  <div class="menu">
+    <p class="nota">Toca un llibre per buscar-li la portada. Quan en triïs una, prem <b>Desar</b>.</p>
+    <div id="senseportada-llista" class="resultats"></div>
+  </div>
 </section>
 
 <!-- MENÚ -->
@@ -114,15 +170,43 @@
   </header>
   <div class="menu">
     <p id="menu-resum"></p>
+    <button id="btn-senseportada" class="btn-secundari">Llibres sense portada</button>
+    <p class="nota"></p>
     <button id="btn-exportar" class="btn-principal">Fer còpia de seguretat</button>
     <p class="nota">Desa un fitxer .zip amb tots els llibres i les portades. Guarda'l fora del mòbil (Google Drive, ordinador...).</p>
     <label class="btn-secundari">Importar còpia
       <input id="fitxer-importar" type="file" accept=".zip,application/zip" hidden>
     </label>
     <p class="nota">Carrega un fitxer .zip de còpia. <b>Substitueix</b> tot el que hi ha ara a l'app.</p>
-    <p class="nota versio">Versió 1</p>
+    <p class="nota versio">Versió 2</p>
   </div>
 </section>
+
+<!-- Finestra: com vols afegir-lo -->
+<div id="full-afegir" class="fons-modal" hidden>
+  <div class="full">
+    <h3>Afegir</h3>
+    <button data-afegir="escaner" class="btn-principal">Escanejar codi de barres</button>
+    <button data-afegir="cerca" class="btn-secundari">Buscar per títol o ISBN</button>
+    <button data-afegir="ebook" class="btn-secundari">Afegir un ebook</button>
+    <button data-afegir="ma" class="btn-secundari">Afegir a mà</button>
+    <button data-afegir="" class="btn-text tancar">Cancel·lar</button>
+  </div>
+</div>
+
+<!-- Finestra: triar portada -->
+<div id="panell-portades" class="fons-modal" hidden>
+  <div class="full full-alt">
+    <h3>Tria una portada</h3>
+    <div class="fila-isbn">
+      <input id="portades-text" type="search" placeholder="Títol i autor">
+      <button id="btn-portades-cerca" class="btn-principal">Buscar</button>
+    </div>
+    <p id="portades-estat" class="nota"></p>
+    <div id="portades-graella" class="portades-graella"></div>
+    <button id="btn-portades-tancar" class="btn-text tancar">Tancar</button>
+  </div>
+</div>
 
 <div id="carregant" class="carregant" hidden><div><p id="carregant-text">Un moment...</p></div></div>
 <div id="avis" class="avis" hidden></div>

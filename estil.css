@@ -96,3 +96,56 @@ h1 { font-size: 1.3rem; margin: 0 0 8px; }
 .carregant div { background: #fff; padding: 20px 24px; border-radius: 10px; max-width: 80%; text-align: center; }
 .avis { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #333; color: #fff;
   padding: 10px 16px; border-radius: 8px; z-index: 30; max-width: 90%; text-align: center; }
+
+/* ---- Versió 2 ---- */
+
+/* Vista de llista (portada a la dreta) */
+.graella.mode-llista { display: flex; flex-direction: column; gap: 0; padding: 0 0 90px; }
+.mode-llista .targeta { display: flex; flex-direction: row-reverse; align-items: center; gap: 12px;
+  padding: 10px 12px; border-bottom: 1px solid var(--vora); background: var(--paper); width: 100%; }
+.mode-llista .targeta .coberta { width: 56px; flex: 0 0 56px; }
+.mode-llista .targeta .sense { font-size: .55rem; padding: 2px; }
+.mode-llista .targeta .textos { flex: 1; min-width: 0; }
+.mode-llista .targeta .t { font-size: 1rem; font-weight: 600; margin: 0; max-height: none; }
+.mode-llista .targeta .a { font-size: .85rem; color: var(--suau); margin-top: 2px; }
+.mode-llista .targeta .s { font-size: .8rem; color: var(--suau); }
+.mode-llista .targeta .e { font-size: .9rem; margin-top: 2px; }
+.targeta .a, .targeta .s { display: none; }
+.mode-llista .targeta .a, .mode-llista .targeta .s { display: block; }
+
+/* Finestres que surten per sobre */
+.fons-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 15; display: flex;
+  align-items: flex-end; }
+.full { background: var(--fons); width: 100%; border-radius: 14px 14px 0 0; padding: 16px 16px
+  calc(env(safe-area-inset-bottom) + 12px); display: flex; flex-direction: column; gap: 10px; }
+.full h3 { margin: 0 0 4px; }
+.full-alt { height: 88vh; }
+.tancar { color: var(--suau); align-self: center; }
+
+/* Formulari: botons de portada */
+.botons-portada { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.form-portada .botons-portada .btn-secundari { width: 100%; padding: 8px; font-size: .9rem !important; }
+.form-avis { background: #fff3cd; border-radius: 8px; padding: 10px; color: #6b5200; font-size: .9rem; }
+
+/* Escàner */
+.escaner, .cercaweb { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.video-caixa { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #000; border-radius: 10px; overflow: hidden; }
+.video-caixa video { width: 100%; height: 100%; object-fit: cover; }
+.guia { position: absolute; left: 12%; right: 12%; top: 35%; bottom: 35%; border: 3px solid rgba(255,255,255,.8); border-radius: 8px; }
+.fila-isbn { display: flex; gap: 8px; }
+.fila-isbn input { flex: 1; padding: 10px; border: 1px solid var(--vora); border-radius: 8px; background: var(--paper); min-width: 0; }
+.fila-isbn .btn-principal { width: auto; padding: 10px 16px; }
+
+/* Resultats de cerca i llista de sense portada */
+.resultats { display: flex; flex-direction: column; }
+.resultat { display: flex; gap: 12px; align-items: center; text-align: left; background: var(--paper);
+  border: 0; border-bottom: 1px solid var(--vora); padding: 10px; width: 100%; }
+.resultat img, .resultat .buida { width: 50px; aspect-ratio: 2/3; object-fit: cover; border-radius: 3px;
+  background: #d9d2c3; flex: 0 0 50px; }
+.resultat .t { font-weight: 600; }
+.resultat .a { font-size: .85rem; color: var(--suau); }
+
+/* Graella de portades per triar */
+.portades-graella { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; overflow-y: auto; flex: 1; align-content: start; }
+.portades-graella button { border: 0; padding: 0; background: #d9d2c3; border-radius: 4px; overflow: hidden; aspect-ratio: 2/3; }
+.portades-graella img { width: 100%; height: 100%; object-fit: cover; display: block; }
