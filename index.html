@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f3e46">
+<title>Biblioteca</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icona-192.png">
+<link rel="apple-touch-icon" href="icona-192.png">
+<link rel="stylesheet" href="estil.css">
+</head>
+<body>
+
+<!-- LLISTA -->
+<section id="vista-llista" class="vista">
+  <header class="capcalera">
+    <div class="fila-titol">
+      <h1>Biblioteca</h1>
+      <button id="btn-menu" class="btn-icona" aria-label="Menú">☰</button>
+    </div>
+    <input id="cerca" type="search" placeholder="Cerca per títol, autor o sèrie" autocomplete="off">
+    <nav class="pestanyes" id="pestanyes">
+      <button data-estat="Llegit" class="actiu">Llegits <span></span></button>
+      <button data-estat="Pendent">Pendents <span></span></button>
+      <button data-estat="Vull aconseguir-lo">Vull <span></span></button>
+      <button data-estat="">Tots <span></span></button>
+    </nav>
+    <div class="filtres">
+      <select id="filtre-tipus">
+        <option value="">Llibres i còmics</option>
+        <option value="Llibre">Només llibres</option>
+        <option value="Còmic">Només còmics</option>
+      </select>
+      <select id="ordre">
+        <option value="titol">Per títol</option>
+        <option value="autor">Per autor</option>
+        <option value="nota">Per nota</option>
+        <option value="lectura">Per data de lectura</option>
+        <option value="alta">Últims afegits</option>
+      </select>
+    </div>
+  </header>
+  <div id="buit" class="avis-buit" hidden>
+    <p>Encara no hi ha cap llibre.</p>
+    <p>Obre el menú (☰) i tria <b>Importar còpia</b> per carregar el fitxer <b>biblioteca_importacio.zip</b>.</p>
+  </div>
+  <main id="graella" class="graella"></main>
+  <button id="btn-afegir" class="btn-flotant" aria-label="Afegir llibre">+</button>
+</section>
+
+<!-- FITXA -->
+<section id="vista-fitxa" class="vista" hidden>
+  <header class="barra">
+    <button class="btn-icona" data-tornar aria-label="Tornar">←</button>
+    <span></span>
+    <button id="btn-editar" class="btn-text">Editar</button>
+  </header>
+  <div id="fitxa" class="fitxa"></div>
+</section>
+
+<!-- FORMULARI -->
+<section id="vista-form" class="vista" hidden>
+  <header class="barra">
+    <button class="btn-icona" data-tornar aria-label="Cancel·lar">✕</button>
+    <span id="form-titol">Editar</span>
+    <button id="btn-desar" class="btn-text">Desar</button>
+  </header>
+  <form id="form" class="form" autocomplete="off">
+    <div class="form-portada">
+      <img id="form-img" alt="">
+      <label class="btn-secundari">Canviar portada
+        <input id="form-fitxer" type="file" accept="image/*" hidden>
+      </label>
+    </div>
+    <label>Títol<input name="titol" required></label>
+    <label>Autors <small>(separats per comes)</small><input name="autors"></label>
+    <div class="dues">
+      <label>Tipus<select name="tipus"><option>Llibre</option><option>Còmic</option></select></label>
+      <label>Format<select name="format"><option>Paper</option><option>Ebook</option></select></label>
+    </div>
+    <label>Estat<select name="estat"><option>Llegit</option><option>Pendent</option><option>Vull aconseguir-lo</option></select></label>
+    <label>Nota</label>
+    <div id="form-estrelles" class="estrelles-edit"></div>
+    <div class="dues">
+      <label>Començat<input name="dataInici" type="date"></label>
+      <label>Acabat<input name="dataFinal" type="date"></label>
+    </div>
+    <label>Comentari<textarea name="comentari" rows="3"></textarea></label>
+    <div class="dues">
+      <label>Sèrie<input name="serie"></label>
+      <label>Número<input name="numSerie" inputmode="decimal"></label>
+    </div>
+    <label>Categories <small>(separades per comes)</small><input name="categories" list="llista-categories"></label>
+    <datalist id="llista-categories"></datalist>
+    <div class="dues">
+      <label>Editorial<input name="editorial"></label>
+      <label>Publicat<input name="dataPublicacio" placeholder="any o data"></label>
+    </div>
+    <div class="dues">
+      <label>Pàgines<input name="pagines" inputmode="numeric"></label>
+      <label>ISBN<input name="isbn"></label>
+    </div>
+    <label>Sinopsi<textarea name="sinopsi" rows="5"></textarea></label>
+    <button type="button" id="btn-esborrar" class="btn-perill">Esborrar aquest llibre</button>
+  </form>
+</section>
+
+<!-- MENÚ -->
+<section id="vista-menu" class="vista" hidden>
+  <header class="barra">
+    <button class="btn-icona" data-tornar aria-label="Tornar">←</button>
+    <span>Menú</span><span></span>
+  </header>
+  <div class="menu">
+    <p id="menu-resum"></p>
+    <button id="btn-exportar" class="btn-principal">Fer còpia de seguretat</button>
+    <p class="nota">Desa un fitxer .zip amb tots els llibres i les portades. Guarda'l fora del mòbil (Google Drive, ordinador...).</p>
+    <label class="btn-secundari">Importar còpia
+      <input id="fitxer-importar" type="file" accept=".zip,application/zip" hidden>
+    </label>
+    <p class="nota">Carrega un fitxer .zip de còpia. <b>Substitueix</b> tot el que hi ha ara a l'app.</p>
+    <p class="nota versio">Versió 1</p>
+  </div>
+</section>
+
+<div id="carregant" class="carregant" hidden><div><p id="carregant-text">Un moment...</p></div></div>
+<div id="avis" class="avis" hidden></div>
+
+<script src="jszip.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

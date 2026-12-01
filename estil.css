@@ -1,0 +1,98 @@
+:root {
+  --fons: #f4f1ea;
+  --paper: #ffffff;
+  --text: #22282c;
+  --suau: #6b7378;
+  --principal: #2f3e46;
+  --accent: #c8553d;
+  --estrella: #e0a100;
+  --vora: #ddd6c8;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--fons); color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* Capçalera de la llista */
+.capcalera { position: sticky; top: 0; z-index: 5; background: var(--principal); color: #fff;
+  padding: calc(env(safe-area-inset-top) + 10px) 12px 8px; }
+.fila-titol { display: flex; justify-content: space-between; align-items: center; }
+h1 { font-size: 1.3rem; margin: 0 0 8px; }
+#cerca { width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: #fff; color: var(--text); }
+.pestanyes { display: flex; gap: 4px; margin-top: 8px; }
+.pestanyes button { flex: 1; padding: 8px 2px; border: 0; border-radius: 8px; background: transparent;
+  color: #cfd8dc; font-size: .9rem; }
+.pestanyes button.actiu { background: #fff; color: var(--principal); font-weight: 600; }
+.pestanyes span { display: block; font-size: .75rem; opacity: .8; }
+.filtres { display: flex; gap: 6px; margin-top: 8px; }
+.filtres select { flex: 1; padding: 6px; border-radius: 6px; border: 0; background: #435761; color: #fff; }
+
+.btn-icona { background: none; border: 0; color: inherit; font-size: 1.5rem; padding: 4px 8px; }
+.btn-text { background: none; border: 0; color: inherit; font-weight: 600; padding: 8px; }
+
+/* Graella de portades */
+.graella { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 10px; padding: 12px 12px 90px; }
+.targeta { background: none; border: 0; padding: 0; text-align: left; }
+.targeta .coberta { aspect-ratio: 2 / 3; width: 100%; border-radius: 4px; overflow: hidden;
+  background: #d9d2c3; box-shadow: 0 1px 3px rgba(0,0,0,.25); display: flex; align-items: center;
+  justify-content: center; }
+.targeta img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.targeta .sense { padding: 6px; font-size: .75rem; text-align: center; color: #555; }
+.targeta .t { font-size: .78rem; line-height: 1.2; margin-top: 4px; max-height: 2.4em; overflow: hidden; }
+.targeta .e { font-size: .75rem; color: var(--estrella); }
+.avis-buit { padding: 30px 20px; text-align: center; color: var(--suau); }
+
+.btn-flotant { position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 18px);
+  width: 58px; height: 58px; border-radius: 50%; border: 0; background: var(--accent); color: #fff;
+  font-size: 2rem; box-shadow: 0 3px 8px rgba(0,0,0,.3); }
+
+/* Barra de les altres vistes */
+.barra { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center;
+  background: var(--principal); color: #fff; padding: calc(env(safe-area-inset-top) + 6px) 6px 6px; min-height: 52px; }
+
+/* Fitxa */
+.fitxa { padding: 16px; }
+.fitxa .portada-gran { display: block; max-width: 70%; max-height: 50vh; margin: 0 auto 16px;
+  border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.fitxa h2 { margin: 0 0 4px; font-size: 1.35rem; }
+.fitxa .autors { color: var(--suau); margin-bottom: 10px; }
+.fitxa .estrelles { color: var(--estrella); font-size: 1.4rem; letter-spacing: 2px; }
+.fitxa .etiqueta { display: inline-block; background: var(--paper); border: 1px solid var(--vora);
+  border-radius: 12px; padding: 2px 10px; margin: 2px 4px 2px 0; font-size: .85rem; }
+.fitxa dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 16px 0; }
+.fitxa dt { color: var(--suau); }
+.fitxa dd { margin: 0; }
+.fitxa .bloc { background: var(--paper); border-radius: 8px; padding: 12px; margin-top: 12px; line-height: 1.45; }
+
+/* Formulari */
+.form { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.form label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--suau); }
+.form input, .form select, .form textarea { padding: 10px; border: 1px solid var(--vora); border-radius: 8px;
+  background: var(--paper); color: var(--text); font-size: 1rem; width: 100%; }
+.dues { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form-portada { display: flex; align-items: center; gap: 14px; }
+.form-portada img { width: 90px; aspect-ratio: 2/3; object-fit: cover; border-radius: 4px; background: #d9d2c3; }
+.estrelles-edit { display: flex; align-items: center; gap: 2px; margin-top: -6px; }
+.estrelles-edit .estrella { position: relative; font-size: 2rem; color: #ccc; width: 2rem; line-height: 1; }
+.estrelles-edit .estrella .ple { position: absolute; left: 0; top: 0; overflow: hidden; color: var(--estrella); }
+.estrelles-edit .estrella button { position: absolute; top: 0; height: 100%; width: 50%; border: 0; background: none; padding: 0; }
+.estrelles-edit .estrella button:last-child { left: 50%; }
+.estrelles-edit .treure { margin-left: 10px; border: 0; background: none; color: var(--suau); text-decoration: underline; }
+
+.btn-principal, .btn-secundari, .btn-perill { display: block; width: 100%; padding: 12px; border-radius: 8px;
+  font-weight: 600; text-align: center; border: 0; }
+.btn-principal { background: var(--principal); color: #fff; }
+.btn-secundari { background: var(--paper); border: 1px solid var(--principal); color: var(--principal) !important; font-size: 1rem !important; }
+.form-portada .btn-secundari { width: auto; padding: 8px 12px; }
+.btn-perill { background: none; color: var(--accent); border: 1px solid var(--accent); margin-top: 20px; }
+
+.menu { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.nota { color: var(--suau); font-size: .85rem; margin: 0 0 14px; }
+.versio { text-align: center; margin-top: 20px; }
+
+.carregant { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center;
+  justify-content: center; z-index: 20; }
+.carregant div { background: #fff; padding: 20px 24px; border-radius: 10px; max-width: 80%; text-align: center; }
+.avis { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #333; color: #fff;
+  padding: 10px 16px; border-radius: 8px; z-index: 30; max-width: 90%; text-align: center; }
