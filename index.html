@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icona-192.png">
 <link rel="apple-touch-icon" href="icona-192.png">
-<link rel="stylesheet" href="estil.css?v=3">
+<link rel="stylesheet" href="estil.css?v=5">
 </head>
 <body>
 
@@ -16,7 +16,10 @@
 <section id="vista-llista" class="vista">
   <header class="capcalera">
     <div class="fila-titol">
-      <h1>Biblioteca</h1>
+      <div class="selector-tipus" id="selector-tipus">
+        <button data-tipus="Llibre" class="actiu">Llibres</button>
+        <button data-tipus="Còmic">Còmics</button>
+      </div>
       <button id="btn-menu" class="btn-icona" aria-label="Menú">⋮</button>
     </div>
     <input id="cerca" type="search" placeholder="Cerca per títol, autor o sèrie" autocomplete="off">
@@ -27,11 +30,6 @@
       <button data-estat="">Tots <span></span></button>
     </nav>
     <div class="filtres">
-      <select id="filtre-tipus">
-        <option value="">Llibres i còmics</option>
-        <option value="Llibre">Només llibres</option>
-        <option value="Còmic">Només còmics</option>
-      </select>
       <select id="ordre">
         <option value="titol">Per títol</option>
         <option value="autor">Per autor</option>
@@ -179,7 +177,7 @@
       <input id="fitxer-importar" type="file" accept=".zip,application/zip" hidden>
     </label>
     <p class="nota">Carrega un fitxer .zip de còpia. <b>Substitueix</b> tot el que hi ha ara a l'app.</p>
-    <p class="nota versio">Versió 3</p>
+    <p class="nota versio">Versió 5</p>
   </div>
 </section>
 
@@ -212,7 +210,7 @@
 <div id="carregant" class="carregant" hidden><div><p id="carregant-text">Un moment...</p></div></div>
 <div id="avis" class="avis" hidden></div>
 
-<script src="jszip.min.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="jszip.min.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

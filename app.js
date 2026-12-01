@@ -46,7 +46,7 @@ const esborrarLlibreBD = (id) => tx(['llibres', 'portades'], 'readwrite', t => {
 
 let llibres = [];
 let ambPortada = new Set();       // ids dels llibres que tenen portada
-const filtre = { estat: 'Llegit', tipus: '', text: '', ordre: 'titol' };
+const filtre = { estat: 'Llegit', tipus: 'Llibre', text: '', ordre: 'titol' };
 const urlsPortades = new Map();   // id -> URL de la imatge ja carregada
 let actual = null;                // llibre que es mostra a la fitxa
 let editant = null;               // còpia del llibre que s'edita
@@ -273,7 +273,9 @@ function oblidarPortada(id) {
 
 async function posarPortada(id, contenidor) {
   const url = await urlPortada(id);
-  if (url) contenidor.innerHTML = `<img src="${url}" alt="" loading="lazy">`;
+  if (!url) return;
+  contenidor.querySelector('.sense')?.remove();
+  contenidor.insertAdjacentHTML('afterbegin', `<img src="${url}" alt="" loading="lazy">`);
 }
 
 function pintarLlista() {
@@ -285,6 +287,7 @@ function pintarLlista() {
     b.classList.toggle('actiu', e === filtre.estat);
   });
 
+  document.querySelectorAll('#selector-tipus button').forEach(b => b.classList.toggle('actiu', b.dataset.tipus === filtre.tipus));
   $('#buit').hidden = llibres.length > 0;
   const graella = $('#graella');
   graella.classList.toggle('mode-llista', modeVista === 'llista');
@@ -295,7 +298,8 @@ function pintarLlista() {
     const b = document.createElement('button');
     b.className = 'targeta';
     const serie = ll.serie ? ll.serie + (ll.numSerie != null ? ' #' + ll.numSerie : '') : '';
-    b.innerHTML = `<div class="coberta" data-id="${esc(ll.id)}"><div class="sense">${esc(ll.titol)}</div></div>
+    const marca = ll.estat === 'Llegit' ? '<span class="marca-llegit" aria-label="Llegit">✓</span>' : '';
+    b.innerHTML = `<div class="coberta" data-id="${esc(ll.id)}"><div class="sense">${esc(ll.titol)}</div>${marca}</div>
       <div class="textos"><div class="t">${esc(ll.titol)}</div>
       <div class="a">${esc((ll.autors || []).join(', '))}</div>
       ${serie ? `<div class="s">${esc(serie)}</div>` : ''}
@@ -312,7 +316,10 @@ $('#pestanyes').addEventListener('click', e => {
   filtre.estat = b.dataset.estat; pintarLlista(); window.scrollTo(0, 0);
 });
 $('#cerca').addEventListener('input', e => { filtre.text = e.target.value; pintarLlista(); });
-$('#filtre-tipus').addEventListener('change', e => { filtre.tipus = e.target.value; pintarLlista(); });
+$('#selector-tipus').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || filtre.tipus === b.dataset.tipus) return;
+  filtre.tipus = b.dataset.tipus; mostrarVista.scrollLlista = 0; pintarLlista(); window.scrollTo(0, 0);
+});
 $('#ordre').addEventListener('change', e => { filtre.ordre = e.target.value; pintarLlista(); });
 $('#btn-menu').addEventListener('click', () => anarA('menu'));
 $('#commutador-vista').addEventListener('click', e => {
@@ -509,7 +516,7 @@ $('#btn-cercaweb-ma').addEventListener('click', () => {
 function obrirFormulari(ll, opcions = {}) {
   const nou = !ll;
   editant = ll ? JSON.parse(JSON.stringify(ll)) : {
-    id: 'n' + Date.now(), tipus: 'Llibre', estat: 'Pendent', titol: '', autors: [], serie: null, numSerie: null,
+    id: 'n' + Date.now(), tipus: filtre.tipus, estat: 'Pendent', titol: '', autors: [], serie: null, numSerie: null,
     categories: [], format: 'Paper', dataPublicacio: null, editorial: null, pagines: null, isbn: null, sinopsi: null,
     dataInici: null, dataFinal: null, nota: null, comentari: '', portada: null,
     dataAlta: new Date().toISOString().slice(0, 10), ocult: {}, ...(opcions.nou || {}), nou: true

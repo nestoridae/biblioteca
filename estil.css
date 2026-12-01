@@ -158,3 +158,18 @@ h1 { font-size: 1.3rem; margin: 0 0 8px; }
 .commutador button.actiu svg { fill: var(--principal); }
 .filtres select { min-width: 0; }
 html, body { overflow-x: hidden; }
+
+/* Selector Llibres / Còmics */
+.selector-tipus { display: flex; gap: 18px; margin-bottom: 8px; }
+.selector-tipus button { background: none; border: 0; color: #9fb0b8; font-size: 1.3rem; font-weight: 700;
+  padding: 2px 0; border-bottom: 3px solid transparent; }
+.selector-tipus button.actiu { color: #fff; border-bottom-color: var(--accent); }
+
+/* Marca de llegit sobre la portada */
+.targeta .coberta { position: relative; }
+.marca-llegit { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 42%; aspect-ratio: 1; border-radius: 50%; background: rgba(46, 125, 50, .85);
+  color: #fff; font-weight: 700; font-size: clamp(1rem, 9vw, 2.6rem); line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); pointer-events: none; }
+.mode-llista .marca-llegit { font-size: 1.1rem; border-width: 2px; width: 60%; }
