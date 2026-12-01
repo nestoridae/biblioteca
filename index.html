@@ -8,9 +8,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icona-192.png">
 <link rel="apple-touch-icon" href="icona-192.png">
-<link rel="stylesheet" href="estil.css?v=10">
+<link rel="stylesheet" href="estil.css?v=11">
 </head>
-<body data-versio="10">
+<body data-versio="11">
 
 <!-- LLISTA -->
 <section id="vista-llista" class="vista">
@@ -101,9 +101,11 @@
     <label>Comentari<textarea name="comentari" rows="3"></textarea></label>
     <label>On l'he vist / qui me'l recomana<input name="recomanacio"></label>
     <div class="dues">
-      <label>Sèrie<input name="serie"></label>
+      <label>Sèrie<input name="serie" list="llista-series" autocomplete="off"></label>
       <label>Número<input name="numSerie" inputmode="decimal"></label>
     </div>
+    <datalist id="llista-series"></datalist>
+    <p id="serie-pista" class="nota" hidden></p>
     <label>Categories <small>(toca per triar-ne una o més)</small></label>
     <div id="form-categories" class="xips-cat"></div>
     <div class="fila-isbn">
@@ -204,7 +206,7 @@
       <input id="fitxer-importar" type="file" accept=".zip,application/zip" hidden>
     </label>
     <p class="nota">Carrega un fitxer .zip de còpia. <b>Substitueix</b> tot el que hi ha ara a l'app.</p>
-    <p class="nota versio">Versió 10</p>
+    <p class="nota versio">Versió 11</p>
   </div>
 </section>
 
@@ -251,7 +253,7 @@
 <div id="carregant" class="carregant" hidden><div><p id="carregant-text">Un moment...</p></div></div>
 <div id="avis" class="avis" hidden></div>
 
-<script src="jszip.min.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="jszip.min.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

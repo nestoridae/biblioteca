@@ -2,7 +2,7 @@
 
 /* ===================== Protecció contra errors i versions barrejades ===================== */
 
-const VERSIO_APP = '10';
+const VERSIO_APP = '11';
 
 function netejarIRecarregar() {
   // Esborra els fitxers del programa guardats al mòbil (NO les dades dels llibres) i torna a carregar
@@ -701,6 +701,10 @@ function obrirFormulari(ll, opcions = {}) {
   f.pagines.value = e.pagines ?? ''; f.isbn.value = e.isbn || ''; f.sinopsi.value = e.sinopsi || '';
   e.categories = [...(e.categories || [])];
   pintarCategoriesEdit();
+  // Sèries ja existents per autocompletar (primer les del mateix tipus)
+  const series = [...new Set(llibres.filter(l => l.serie && l.tipus === e.tipus).map(l => l.serie))].sort(colla.compare);
+  $('#llista-series').innerHTML = series.map(x => `<option value="${esc(x)}">`).join('');
+  $('#serie-pista').hidden = true;
   pintarEstrellesEdit();
   const img = $('#form-img');
   img.removeAttribute('src');
@@ -709,6 +713,18 @@ function obrirFormulari(ll, opcions = {}) {
   anarA('form', { desDeFitxa: !!opcions.desDeFitxa }, !!opcions.substituir);
   if (opcions.buscarPortada) obrirPanellPortades();
 }
+
+// Quan tries una sèrie que ja existeix, diu quins números tens i proposa el següent
+on('#form [name=serie]', 'change', () => {
+  const f = $('#form'), nom = f.serie.value.trim(), pista = $('#serie-pista');
+  const de = llibres.filter(l => l.serie && normalitzar(l.serie) === normalitzar(nom) && l.id !== editant.id);
+  if (!nom || !de.length) { pista.hidden = true; return; }
+  f.serie.value = de[0].serie;   // mateixa grafia que la resta
+  const nums = [...new Set(de.map(l => l.numSerie).filter(n => n != null))].sort((x, y) => x - y);
+  pista.textContent = `Ja en tens ${de.length} d'aquesta sèrie` + (nums.length ? ` (números ${nums.join(', ')}).` : '.');
+  pista.hidden = false;
+  if (!f.numSerie.value && nums.length) f.numSerie.value = Math.floor(nums[nums.length - 1]) + 1;
+});
 
 function pintarCategoriesEdit() {
   const triades = editant.categories;
