@@ -1,5 +1,51 @@
 'use strict';
 
+/* ===================== Protecció contra errors i versions barrejades ===================== */
+
+const VERSIO_APP = '9';
+
+function netejarIRecarregar() {
+  // Esborra els fitxers del programa guardats al mòbil (NO les dades dels llibres) i torna a carregar
+  const feines = [];
+  if ('serviceWorker' in navigator) feines.push(navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))));
+  if (window.caches) feines.push(caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))));
+  Promise.all(feines).catch(() => {}).finally(() => location.reload());
+}
+
+function mostrarError(text) {
+  let caixa = document.getElementById('caixa-error');
+  if (!caixa) {
+    caixa = document.createElement('div');
+    caixa.id = 'caixa-error';
+    caixa.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#b71c1c;color:#fff;padding:12px;border-radius:8px;font:14px system-ui;';
+    caixa.innerHTML = '<b>Hi ha hagut un error</b><div id="caixa-error-text" style="margin:6px 0;word-break:break-word"></div>' +
+      '<button style="background:#fff;color:#b71c1c;border:0;border-radius:6px;padding:8px 12px;font-weight:600">Reparar i tornar a carregar</button>';
+    caixa.querySelector('button').onclick = netejarIRecarregar;
+    document.body.appendChild(caixa);
+  }
+  const t = document.getElementById('caixa-error-text');
+  if (!t.textContent.includes(text)) t.textContent = (t.textContent ? t.textContent + ' | ' : '') + text;
+}
+
+window.addEventListener('error', e => mostrarError(`${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`));
+window.addEventListener('unhandledrejection', e => mostrarError(String(e.reason?.message || e.reason)));
+
+// Si la pàgina i el programa són de versions diferents, es repara sol una vegada.
+function desajust() {
+  let fet = false;
+  try { fet = sessionStorage.getItem('reparat') === VERSIO_APP; sessionStorage.setItem('reparat', VERSIO_APP); } catch { /* res */ }
+  if (!fet) netejarIRecarregar();
+  else mostrarError('Els fitxers de l\'app són de versions diferents. Espera uns minuts i torna a obrir l\'app.');
+}
+if (document.body.dataset.versio !== VERSIO_APP) desajust();
+
+function on(selector, event, funcio) {
+  const el = document.querySelector(selector);
+  if (!el) { desajust(); return; }
+  el.addEventListener(event, funcio);
+}
+
+
 /* ===================== Base de dades (al mòbil) ===================== */
 
 const BD_NOM = 'biblioteca';
@@ -324,19 +370,19 @@ function pintarLlista() {
   graella.appendChild(frag);
 }
 
-$('#pestanyes').addEventListener('click', e => {
+on('#pestanyes', 'click', e => {
   const b = e.target.closest('button'); if (!b) return;
   filtre.estat = b.dataset.estat; pintarLlista(); window.scrollTo(0, 0);
 });
-$('#cerca').addEventListener('input', e => { filtre.text = e.target.value; pintarLlista(); });
-$('#selector-tipus').addEventListener('click', e => {
+on('#cerca', 'input', e => { filtre.text = e.target.value; pintarLlista(); });
+on('#selector-tipus', 'click', e => {
   const b = e.target.closest('button'); if (!b || filtre.tipus === b.dataset.tipus) return;
   filtre.tipus = b.dataset.tipus; filtre.categoria = ''; filtre.serie = '';
   mostrarVista.scrollLlista = 0; pintarLlista(); window.scrollTo(0, 0);
 });
-$('#ordre').addEventListener('change', e => { filtre.ordre = e.target.value; pintarLlista(); });
-$('#btn-menu').addEventListener('click', () => anarA('menu'));
-$('#commutador-vista').addEventListener('click', e => {
+on('#ordre', 'change', e => { filtre.ordre = e.target.value; pintarLlista(); });
+on('#btn-menu', 'click', () => anarA('menu'));
+on('#commutador-vista', 'click', e => {
   const b = e.target.closest('button'); if (!b) return;
   modeVista = b.dataset.mode;
   desarPreferencia('modeVista', modeVista);
@@ -346,7 +392,7 @@ $('#commutador-vista').addEventListener('click', e => {
 
 /* ===================== Compartir la llista Vull ===================== */
 
-$('#btn-compartir').addEventListener('click', async () => {
+on('#btn-compartir', 'click', async () => {
   const llista = ordenar(llibresFiltrats());
   const nom = filtre.tipus === 'Còmic' ? 'Còmics' : 'Llibres';
   const text = `${nom} que vull (${llista.length}):\n\n` +
@@ -370,7 +416,7 @@ function pintarXips() {
   $('#btn-filtres').classList.toggle('actiu', xips.length > 0);
 }
 
-$('#xips').addEventListener('click', e => {
+on('#xips', 'click', e => {
   const b = e.target.closest('button'); if (!b) return;
   filtre[b.dataset.treure] = ''; pintarLlista();
 });
@@ -392,15 +438,15 @@ function omplirFiltres() {
   opcions($('#filtre-serie'), series, 'Totes les sèries', filtre.serie);
 }
 
-$('#btn-filtres').addEventListener('click', () => { omplirFiltres(); $('#panell-filtres').hidden = false; });
-$('#btn-filtres-aplicar').addEventListener('click', () => {
+on('#btn-filtres', 'click', () => { omplirFiltres(); $('#panell-filtres').hidden = false; });
+on('#btn-filtres-aplicar', 'click', () => {
   filtre.categoria = $('#filtre-categoria').value; filtre.serie = $('#filtre-serie').value;
   $('#panell-filtres').hidden = true; pintarLlista(); window.scrollTo(0, 0);
 });
-$('#btn-filtres-netejar').addEventListener('click', () => {
+on('#btn-filtres-netejar', 'click', () => {
   filtre.categoria = ''; filtre.serie = ''; $('#panell-filtres').hidden = true; pintarLlista();
 });
-$('#panell-filtres').addEventListener('click', e => { if (e.target === e.currentTarget) $('#panell-filtres').hidden = true; });
+on('#panell-filtres', 'click', e => { if (e.target === e.currentTarget) $('#panell-filtres').hidden = true; });
 
 /* ===================== Fitxa ===================== */
 
@@ -433,8 +479,8 @@ async function pintarFitxa() {
     ${ll.sinopsi ? `<div class="bloc">${esc(ll.sinopsi).replace(/\n/g, '<br>')}</div>` : ''}`;
 }
 
-$('#btn-editar').addEventListener('click', () => obrirFormulari(actual, { desDeFitxa: true }));
-$('#fitxa').addEventListener('click', e => {
+on('#btn-editar', 'click', () => obrirFormulari(actual, { desDeFitxa: true }));
+on('#fitxa', 'click', e => {
   if (e.target.id !== 'btn-ja-el-tinc') return;
   conversio = { vull: actual };
   obrirFullAfegir();
@@ -471,8 +517,8 @@ async function mateixaEdicio() {
   avis('Passat a Pendents');
 }
 
-$('#btn-afegir').addEventListener('click', () => { conversio = null; obrirFullAfegir(); });
-$('#full-afegir').addEventListener('click', e => {
+on('#btn-afegir', 'click', () => { conversio = null; obrirFullAfegir(); });
+on('#full-afegir', 'click', e => {
   if (e.target === e.currentTarget) { tancarModals(); return; }
   const b = e.target.closest('button'); if (!b) return;
   tancarModals();
@@ -527,7 +573,7 @@ function aturarCamera() {
   const v = $('#video'); if (v) v.srcObject = null;
 }
 
-$('#btn-isbn-manual').addEventListener('click', () => {
+on('#btn-isbn-manual', 'click', () => {
   const valor = $('#isbn-manual').value;
   if (!semblaISBN(valor)) { avis('Això no sembla un ISBN (han de ser 10 o 13 xifres)'); return; }
   aturarCamera();
@@ -615,9 +661,9 @@ async function triarResultat(doc, preset) {
     avis: 'Revisa les dades abans de desar. Si és d\'una altra edició, pots canviar el que calgui.' });
 }
 
-$('#btn-cercaweb').addEventListener('click', ferCercaWeb);
-$('#cercaweb-text').addEventListener('keydown', e => { if (e.key === 'Enter') ferCercaWeb(); });
-$('#btn-cercaweb-ma').addEventListener('click', () => {
+on('#btn-cercaweb', 'click', ferCercaWeb);
+on('#cercaweb-text', 'keydown', e => { if (e.key === 'Enter') ferCercaWeb(); });
+on('#btn-cercaweb-ma', 'click', () => {
   const text = $('#cercaweb-text').value.trim();
   const nou = { format: cercaEbook ? 'Ebook' : 'Paper' };
   if (text && !semblaISBN(text) && !conversio) nou.titol = text;
@@ -676,7 +722,7 @@ function pintarEstrellesEdit() {
   }).join('') + `<button type="button" class="treure">${editant.nota != null ? 'Sense nota' : ''}</button>`;
 }
 
-$('#form-estrelles').addEventListener('click', e => {
+on('#form-estrelles', 'click', e => {
   const b = e.target.closest('button'); if (!b) return;
   editant.nota = b.classList.contains('treure') ? null : Number(b.dataset.v);
   pintarEstrellesEdit();
@@ -703,7 +749,7 @@ function posarNovaPortada(blob) {
   $('#form-img').src = URL.createObjectURL(blob);
 }
 
-$('#form-fitxer').addEventListener('change', async e => {
+on('#form-fitxer', 'change', async e => {
   const fitxer = e.target.files[0]; if (!fitxer) return;
   try { posarNovaPortada(await reduirImatge(fitxer)); } catch (err) { avis(err.message); }
   e.target.value = '';
@@ -744,7 +790,7 @@ function generarPortada(titol, autors) {
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
 }
 
-$('#btn-generar-portada').addEventListener('click', async () => {
+on('#btn-generar-portada', 'click', async () => {
   const f = $('#form');
   const titol = f.titol.value.trim();
   if (!titol) { avis('Primer posa-hi el títol'); return; }
@@ -804,17 +850,17 @@ async function buscarPortades(ambISBN) {
   if (!unics.length) estat.textContent = 'No he trobat cap portada. Prova a canviar el text, fes una foto o genera\'n una.';
 }
 
-$('#btn-buscar-portada').addEventListener('click', obrirPanellPortades);
-$('#btn-portades-cerca').addEventListener('click', () => buscarPortades(false));
-$('#portades-text').addEventListener('keydown', e => { if (e.key === 'Enter') buscarPortades(false); });
-$('#btn-portades-tancar').addEventListener('click', () => { $('#panell-portades').hidden = true; });
+on('#btn-buscar-portada', 'click', obrirPanellPortades);
+on('#btn-portades-cerca', 'click', () => buscarPortades(false));
+on('#portades-text', 'keydown', e => { if (e.key === 'Enter') buscarPortades(false); });
+on('#btn-portades-tancar', 'click', () => { $('#panell-portades').hidden = true; });
 
 /* ----- Desar i esborrar ----- */
 
 const llistaDeText = (s) => s.split(',').map(x => x.trim()).filter(Boolean);
 const textONull = (s) => s.trim() || null;
 
-$('#btn-desar').addEventListener('click', async () => {
+on('#btn-desar', 'click', async () => {
   const f = $('#form');
   if (!f.titol.value.trim()) { avis('Cal posar-hi un títol'); f.titol.focus(); return; }
   const e = editant;
@@ -865,7 +911,7 @@ $('#btn-desar').addEventListener('click', async () => {
   else history.back();
 });
 
-$('#btn-esborrar').addEventListener('click', async () => {
+on('#btn-esborrar', 'click', async () => {
   if (!confirm(`Segur que vols esborrar «${editant.titol}»? No es pot desfer.`)) return;
   const id = editant.id;
   await esborrarLlibreBD(id);
@@ -893,7 +939,7 @@ function pintarSensePortada() {
   });
 }
 
-$('#btn-senseportada').addEventListener('click', () => anarA('senseportada'));
+on('#btn-senseportada', 'click', () => anarA('senseportada'));
 
 
 /* ===================== Estadístiques ===================== */
@@ -1000,11 +1046,11 @@ function pintarEstadistiques() {
     b.addEventListener('click', () => anarA('fitxa', { id: b.dataset.id })));
 }
 
-$('#est-tipus').addEventListener('click', e => {
+on('#est-tipus', 'click', e => {
   const b = e.target.closest('button'); if (!b) return;
   estTipus = b.dataset.tipus; pintarEstadistiques();
 });
-$('#btn-estadistiques').addEventListener('click', () => { estTipus = null; anarA('estadistiques'); });
+on('#btn-estadistiques', 'click', () => { estTipus = null; anarA('estadistiques'); });
 
 /* ===================== Menú: còpia de seguretat ===================== */
 
@@ -1015,7 +1061,7 @@ function pintarMenu() {
   $('#btn-senseportada').textContent = `Llibres sense portada (${sense})`;
 }
 
-$('#btn-exportar').addEventListener('click', async () => {
+on('#btn-exportar', 'click', async () => {
   try {
     carregant('Preparant la còpia...');
     const zip = new JSZip();
@@ -1039,7 +1085,7 @@ $('#btn-exportar').addEventListener('click', async () => {
   } catch (err) { carregant(false); avis('Error en fer la còpia: ' + err.message); }
 });
 
-$('#fitxer-importar').addEventListener('change', async e => {
+on('#fitxer-importar', 'change', async e => {
   const fitxer = e.target.files[0]; e.target.value = '';
   if (!fitxer) return;
   if (llibres.length && !confirm(`Ara tens ${llibres.length} llibres a l'app. Si importes aquesta còpia, se substituiran tots. Continuar?`)) return;
