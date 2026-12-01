@@ -1,7 +1,7 @@
 // Guarda els fitxers de l'app al mòbil perquè funcioni sense internet.
 // Quan es publiqui una versió nova, cal canviar el número de VERSIO.
-const VERSIO = 'biblioteca-v9';
-const FITXERS = ['./', 'index.html', 'estil.css?v=9', 'app.js?v=9', 'jszip.min.js?v=9', 'manifest.json', 'icona-192.png', 'icona-512.png'];
+const VERSIO = 'biblioteca-v10';
+const FITXERS = ['./', 'index.html', 'estil.css?v=10', 'app.js?v=10', 'jszip.min.js?v=10', 'manifest.json', 'icona-192.png', 'icona-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSIO).then(c => c.addAll(FITXERS)).then(() => self.skipWaiting()));

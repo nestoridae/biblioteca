@@ -211,3 +211,10 @@ html, body { overflow-x: hidden; }
 .barra-vull { padding: 10px 12px 0; }
 .barra-vull .btn-secundari { padding: 8px; font-size: .9rem !important; }
 .ja-el-tinc { margin: 0 0 16px; }
+
+/* Categories al formulari */
+.xips-cat { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
+.xips-cat button { border: 1px solid var(--vora); background: var(--paper); color: var(--text); border-radius: 16px;
+  padding: 6px 12px; font-size: .9rem; }
+.xips-cat button.triada { background: var(--principal); border-color: var(--principal); color: #fff; }
+.form .fila-isbn .btn-secundari { width: auto; padding: 8px 14px; }

@@ -2,7 +2,7 @@
 
 /* ===================== Protecció contra errors i versions barrejades ===================== */
 
-const VERSIO_APP = '9';
+const VERSIO_APP = '10';
 
 function netejarIRecarregar() {
   // Esborra els fitxers del programa guardats al mòbil (NO les dades dels llibres) i torna a carregar
@@ -697,11 +697,10 @@ function obrirFormulari(ll, opcions = {}) {
   f.comentari.value = e.comentari || '';
   f.recomanacio.value = e.recomanacio || '';
   f.serie.value = e.serie || ''; f.numSerie.value = e.numSerie ?? '';
-  f.categories.value = (e.categories || []).join(', ');
   f.editorial.value = e.editorial || ''; f.dataPublicacio.value = e.dataPublicacio || '';
   f.pagines.value = e.pagines ?? ''; f.isbn.value = e.isbn || ''; f.sinopsi.value = e.sinopsi || '';
-  $('#llista-categories').innerHTML = [...new Set(llibres.flatMap(l => l.categories || []))]
-    .sort(colla.compare).map(c => `<option value="${esc(c)}">`).join('');
+  e.categories = [...(e.categories || [])];
+  pintarCategoriesEdit();
   pintarEstrellesEdit();
   const img = $('#form-img');
   img.removeAttribute('src');
@@ -710,6 +709,36 @@ function obrirFormulari(ll, opcions = {}) {
   anarA('form', { desDeFitxa: !!opcions.desDeFitxa }, !!opcions.substituir);
   if (opcions.buscarPortada) obrirPanellPortades();
 }
+
+function pintarCategoriesEdit() {
+  const triades = editant.categories;
+  const totes = [...new Set([...llibres.flatMap(l => l.categories || []), ...triades])].sort(colla.compare);
+  $('#form-categories').innerHTML = totes.map(c =>
+    `<button type="button" class="${triades.includes(c) ? 'triada' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+}
+
+on('#form-categories', 'click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const c = b.dataset.cat, llista = editant.categories;
+  const i = llista.indexOf(c);
+  if (i >= 0) llista.splice(i, 1); else llista.push(c);
+  pintarCategoriesEdit();
+});
+
+function afegirCategoriaNova() {
+  const input = $('#nova-categoria');
+  let c = input.value.trim();
+  if (!c) return;
+  c = c.charAt(0).toUpperCase() + c.slice(1);
+  // Si ja existeix (sense tenir en compte majúscules ni accents), fem servir la que hi ha
+  const existent = [...new Set(llibres.flatMap(l => l.categories || []))].find(x => normalitzar(x) === normalitzar(c));
+  c = existent || c;
+  if (!editant.categories.includes(c)) editant.categories.push(c);
+  input.value = '';
+  pintarCategoriesEdit();
+}
+on('#btn-nova-categoria', 'click', afegirCategoriaNova);
+on('#nova-categoria', 'keydown', e => { if (e.key === 'Enter') { e.preventDefault(); afegirCategoriaNova(); } });
 
 function pintarEstrellesEdit() {
   const cont = $('#form-estrelles');
@@ -873,7 +902,6 @@ on('#btn-desar', 'click', async () => {
   e.serie = textONull(f.serie.value);
   const num = f.numSerie.value.trim().replace(',', '.');
   e.numSerie = num === '' || isNaN(num) ? null : Number(num);
-  e.categories = llistaDeText(f.categories.value);
   e.editorial = textONull(f.editorial.value); e.dataPublicacio = textONull(f.dataPublicacio.value);
   const pag = parseInt(f.pagines.value, 10); e.pagines = isNaN(pag) || pag <= 0 ? null : pag;
   e.isbn = textONull(f.isbn.value); e.sinopsi = textONull(f.sinopsi.value);
