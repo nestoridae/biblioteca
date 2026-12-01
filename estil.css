@@ -206,3 +206,8 @@ html, body { overflow-x: hidden; }
 .barra-ple { display: block; height: 100%; min-width: 2px; background: var(--principal); border-radius: 0 4px 4px 0; }
 .barra-valor { color: var(--suau); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .estadistiques .nota { margin-top: 8px; }
+
+/* Llista Vull */
+.barra-vull { padding: 10px 12px 0; }
+.barra-vull .btn-secundari { padding: 8px; font-size: .9rem !important; }
+.ja-el-tinc { margin: 0 0 16px; }

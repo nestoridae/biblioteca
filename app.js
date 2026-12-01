@@ -51,6 +51,7 @@ const urlsPortades = new Map();   // id -> URL de la imatge ja carregada
 let actual = null;                // llibre que es mostra a la fitxa
 let editant = null;               // còpia del llibre que s'edita
 let novaPortada = null;           // imatge triada al formulari
+let conversio = null;             // { vull: llibre } quan passem un llibre de "Vull" a la biblioteca
 let modeVista = llegirPreferencia('modeVista', 'quadricula');
 
 const $ = (s) => document.querySelector(s);
@@ -196,14 +197,17 @@ function mostrarVista(nom) {
 
 function anarA(nom, dades = {}, substituir = false) {
   if (!$('#vista-llista').hidden) mostrarVista.scrollLlista = window.scrollY;
-  if (substituir) history.replaceState({ v: nom, ...dades }, '');
-  else history.pushState({ v: nom, ...dades }, '');
+  // n = quantes pantalles hi ha per sobre de la llista principal
+  const n = (history.state?.n || 0) + (substituir ? 0 : 1);
+  if (substituir) history.replaceState({ v: nom, ...dades, n }, '');
+  else history.pushState({ v: nom, ...dades, n }, '');
   pintarVista({ v: nom, ...dades });
 }
 
 function pintarVista(estat) {
   const v = estat?.v || 'llista';
   if (v !== 'escaner') aturarCamera();
+  if (['llista', 'fitxa', 'menu', 'estadistiques', 'senseportada'].includes(v)) conversio = null;
   tancarModals();
   if (v === 'fitxa') { actual = llibres.find(l => l.id === estat.id); if (!actual) return pintarVista({}); pintarFitxa(); }
   if (v === 'form' && !editant) return pintarVista({});
@@ -214,9 +218,11 @@ function pintarVista(estat) {
   mostrarVista(v);
 }
 
+let enTornar = null;   // feina pendent per quan acabem de tornar enrere
 window.addEventListener('popstate', e => {
   if (e.state?.v !== 'form') { editant = null; novaPortada = null; }
   pintarVista(e.state);
+  if (enTornar) { const f = enTornar; enTornar = null; f(); }
 });
 
 document.querySelectorAll('[data-tornar]').forEach(b => b.addEventListener('click', () => history.back()));
@@ -295,6 +301,7 @@ function pintarLlista() {
   pintarXips();
   $('#buit').hidden = llibres.length > 0;
   const graella = $('#graella');
+  $('#barra-vull').hidden = !(filtre.estat === 'Vull aconseguir-lo' && llibresFiltrats().length);
   graella.classList.toggle('mode-llista', modeVista === 'llista');
   document.querySelectorAll('#commutador-vista button').forEach(b => b.classList.toggle('actiu', b.dataset.mode === modeVista));
   graella.innerHTML = '';
@@ -308,6 +315,7 @@ function pintarLlista() {
       <div class="textos"><div class="t">${esc(ll.titol)}</div>
       <div class="a">${esc((ll.autors || []).join(', '))}</div>
       ${serie ? `<div class="s">${esc(serie)}</div>` : ''}
+      ${ll.estat === 'Vull aconseguir-lo' && ll.recomanacio ? `<div class="s">${esc(ll.recomanacio)}</div>` : ''}
       ${ll.nota != null ? `<div class="e">${estrelles(ll.nota)}</div>` : ''}</div>`;
     b.addEventListener('click', () => anarA('fitxa', { id: ll.id }));
     frag.appendChild(b);
@@ -335,6 +343,20 @@ $('#commutador-vista').addEventListener('click', e => {
   pintarLlista();
 });
 
+
+/* ===================== Compartir la llista Vull ===================== */
+
+$('#btn-compartir').addEventListener('click', async () => {
+  const llista = ordenar(llibresFiltrats());
+  const nom = filtre.tipus === 'Còmic' ? 'Còmics' : 'Llibres';
+  const text = `${nom} que vull (${llista.length}):\n\n` +
+    llista.map(l => '• ' + l.titol + ((l.autors || []).length ? ' — ' + l.autors.join(', ') : '')).join('\n');
+  try {
+    if (navigator.share) { await navigator.share({ title: nom + ' que vull', text }); return; }
+    await navigator.clipboard.writeText(text);
+    avis('Llista copiada: ja la pots enganxar on vulguis');
+  } catch (err) { if (err.name !== 'AbortError') avis('No s\'ha pogut compartir'); }
+});
 
 /* ===================== Filtres per categoria i sèrie ===================== */
 
@@ -396,10 +418,12 @@ async function pintarFitxa() {
     ['Pàgines', ll.pagines],
     ['ISBN', ll.isbn],
     ['Afegit', dataCurta(ll.dataAlta)],
+    ['On l\'he vist', ll.recomanacio],
   ].filter(f => f[1] !== '' && f[1] != null);
 
   $('#fitxa').innerHTML = `
     ${url ? `<img class="portada-gran" src="${url}" alt="">` : ''}
+    ${ll.estat === 'Vull aconseguir-lo' ? '<button id="btn-ja-el-tinc" class="btn-principal ja-el-tinc">Ja el tinc</button>' : ''}
     <h2>${esc(ll.titol)}</h2>
     <div class="autors">${esc((ll.autors || []).join(', '))}</div>
     ${ll.nota != null ? `<div class="estrelles">${estrelles(ll.nota)}</div>` : ''}
@@ -410,15 +434,51 @@ async function pintarFitxa() {
 }
 
 $('#btn-editar').addEventListener('click', () => obrirFormulari(actual, { desDeFitxa: true }));
+$('#fitxa').addEventListener('click', e => {
+  if (e.target.id !== 'btn-ja-el-tinc') return;
+  conversio = { vull: actual };
+  obrirFullAfegir();
+});
 
 /* ===================== Afegir: com? ===================== */
 
-$('#btn-afegir').addEventListener('click', () => { $('#full-afegir').hidden = false; });
+function obrirFullAfegir() {
+  const conv = !!conversio;
+  $('#afegir-titol').textContent = conv ? 'Com l\'has aconseguit?' : 'Afegir';
+  $('#afegir-nota').hidden = !conv;
+  $('#afegir-nota').textContent = conv ? `Si és una altra edició o un ebook, afegeix-lo de nou: anirà a Pendents i «${conversio.vull.titol}» es traurà de la llista Vull.` : '';
+  $('[data-afegir="mateix"]').hidden = !conv;
+  $('[data-afegir="escaner"]').className = conv ? 'btn-secundari' : 'btn-principal';
+  $('#full-afegir').hidden = false;
+}
+
+// Dades que hereta un llibre nou: les del llibre de "Vull" (si n'estem passant un) i l'estat segons la pestanya.
+function presetNou() {
+  if (conversio) {
+    const v = conversio.vull;
+    return { baix: { tipus: v.tipus, titol: v.titol, autors: v.autors, categories: v.categories, serie: v.serie,
+      numSerie: v.numSerie, comentari: v.comentari, recomanacio: v.recomanacio }, alt: { estat: 'Pendent' } };
+  }
+  return { baix: {}, alt: { estat: filtre.estat === 'Vull aconseguir-lo' ? 'Vull aconseguir-lo' : 'Pendent' } };
+}
+
+async function mateixaEdicio() {
+  const v = conversio.vull; conversio = null;
+  v.estat = 'Pendent';
+  v.dataAlta = new Date().toISOString().slice(0, 10);
+  await desarLlibre(v);
+  pintarLlista(); pintarFitxa();
+  avis('Passat a Pendents');
+}
+
+$('#btn-afegir').addEventListener('click', () => { conversio = null; obrirFullAfegir(); });
 $('#full-afegir').addEventListener('click', e => {
   if (e.target === e.currentTarget) { tancarModals(); return; }
   const b = e.target.closest('button'); if (!b) return;
   tancarModals();
   const opcio = b.dataset.afegir;
+  if (opcio === 'mateix') return mateixaEdicio();
+  if (!opcio) conversio = null;
   if (opcio === 'escaner') anarA('escaner');
   if (opcio === 'cerca') obrirCercaWeb(false);
   if (opcio === 'ebook') obrirCercaWeb(true);
@@ -478,8 +538,8 @@ $('#btn-isbn-manual').addEventListener('click', () => {
 async function afegirPerISBN(isbn, substituir, preset = {}) {
   const i13 = isbn13(isbn);
   const repetit = llibreAmbISBN(i13);
-  if (repetit && !confirm(`Ja tens aquest llibre: «${repetit.titol}» (${repetit.estat}). Vols afegir-lo igualment?`)) {
-    history.replaceState({ v: 'fitxa', id: repetit.id }, ''); pintarVista({ v: 'fitxa', id: repetit.id });
+  if (repetit && repetit.id !== conversio?.vull.id && !confirm(`Ja tens aquest llibre: «${repetit.titol}» (${repetit.estat}). Vols afegir-lo igualment?`)) {
+    anarA('fitxa', { id: repetit.id }, true);
     return;
   }
   carregant('Buscant l\'ISBN ' + i13 + '...');
@@ -500,7 +560,8 @@ let cercaEbook = false;
 function obrirCercaWeb(esEbook) {
   cercaEbook = esEbook;
   $('#cercaweb-titol').textContent = esEbook ? 'Afegir un ebook' : 'Buscar llibre';
-  $('#cercaweb-text').value = '';
+  const v = conversio?.vull;
+  $('#cercaweb-text').value = v ? (v.titol + ' ' + ((v.autors || [])[0] || '')).trim() : '';
   $('#cercaweb-resultats').innerHTML = '';
   $('#cercaweb-estat').textContent = esEbook
     ? 'Escriu el títol i, si vols, l\'autor. Si no el trobes, el podràs afegir a mà i generar-li una portada.'
@@ -558,7 +619,9 @@ $('#btn-cercaweb').addEventListener('click', ferCercaWeb);
 $('#cercaweb-text').addEventListener('keydown', e => { if (e.key === 'Enter') ferCercaWeb(); });
 $('#btn-cercaweb-ma').addEventListener('click', () => {
   const text = $('#cercaweb-text').value.trim();
-  obrirFormulari(null, { nou: { titol: semblaISBN(text) ? '' : text, format: cercaEbook ? 'Ebook' : 'Paper' } });
+  const nou = { format: cercaEbook ? 'Ebook' : 'Paper' };
+  if (text && !semblaISBN(text) && !conversio) nou.titol = text;
+  obrirFormulari(null, { nou });
 });
 
 /* ===================== Formulari (editar i afegir) ===================== */
@@ -570,7 +633,8 @@ function obrirFormulari(ll, opcions = {}) {
     id: 'n' + Date.now(), tipus: filtre.tipus, estat: 'Pendent', titol: '', autors: [], serie: null, numSerie: null,
     categories: [], format: 'Paper', dataPublicacio: null, editorial: null, pagines: null, isbn: null, sinopsi: null,
     dataInici: null, dataFinal: null, nota: null, comentari: '', portada: null,
-    dataAlta: new Date().toISOString().slice(0, 10), ocult: {}, ...(opcions.nou || {}), nou: true
+    dataAlta: new Date().toISOString().slice(0, 10), ocult: {}, recomanacio: null,
+    ...presetNou().baix, ...(opcions.nou || {}), ...presetNou().alt, nou: true
   };
   delete editant.portadaUrl;
   novaPortada = opcions.portada || null;
@@ -585,6 +649,7 @@ function obrirFormulari(ll, opcions = {}) {
   f.tipus.value = e.tipus; f.format.value = e.format || 'Paper'; f.estat.value = e.estat;
   f.dataInici.value = e.dataInici || ''; f.dataFinal.value = e.dataFinal || '';
   f.comentari.value = e.comentari || '';
+  f.recomanacio.value = e.recomanacio || '';
   f.serie.value = e.serie || ''; f.numSerie.value = e.numSerie ?? '';
   f.categories.value = (e.categories || []).join(', ');
   f.editorial.value = e.editorial || ''; f.dataPublicacio.value = e.dataPublicacio || '';
@@ -758,6 +823,7 @@ $('#btn-desar').addEventListener('click', async () => {
   e.tipus = f.tipus.value; e.format = f.format.value; e.estat = f.estat.value;
   e.dataInici = f.dataInici.value || null; e.dataFinal = f.dataFinal.value || null;
   e.comentari = f.comentari.value.trim();
+  e.recomanacio = textONull(f.recomanacio.value);
   e.serie = textONull(f.serie.value);
   const num = f.numSerie.value.trim().replace(',', '.');
   e.numSerie = num === '' || isNaN(num) ? null : Number(num);
@@ -778,9 +844,24 @@ $('#btn-desar').addEventListener('click', async () => {
   const i = llibres.findIndex(l => l.id === e.id);
   if (i >= 0) llibres[i] = e; else llibres.push(e);
   editant = null; novaPortada = null;
+  let missatge = eraNou ? 'Llibre afegit' : 'Canvis desats';
+  if (eraNou && conversio) {
+    const vell = conversio.vull; conversio = null;
+    try {
+      await esborrarLlibreBD(vell.id);
+      llibres = llibres.filter(l => l.id !== vell.id);
+      oblidarPortada(vell.id); ambPortada.delete(vell.id);
+      missatge = 'Afegit a Pendents i tret de la llista Vull';
+    } catch { missatge = 'Afegit, però no s\'ha pogut treure de la llista Vull'; }
+  }
   pintarLlista();
-  avis(eraNou ? 'Llibre afegit' : 'Canvis desats');
-  if (eraNou) { history.replaceState({ v: 'fitxa', id: e.id }, ''); pintarVista({ v: 'fitxa', id: e.id }); }
+  avis(missatge);
+  if (eraNou) {
+    // Tornem a la llista i obrim la fitxa del llibre nou (així "enrere" porta a la llista)
+    const n = history.state?.n || 0;
+    if (n > 0) { enTornar = () => anarA('fitxa', { id: e.id }); history.go(-n); }
+    else { history.replaceState({ v: 'fitxa', id: e.id, n: 0 }, ''); pintarVista({ v: 'fitxa', id: e.id }); }
+  }
   else history.back();
 });
 
@@ -1012,7 +1093,7 @@ $('#fitxer-importar').addEventListener('change', async e => {
   } catch (err) {
     alert('No s\'ha pogut obrir la base de dades del mòbil: ' + err.message);
   }
-  history.replaceState({ v: 'llista' }, '');
+  history.replaceState({ v: 'llista', n: 0 }, '');
   pintarLlista();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

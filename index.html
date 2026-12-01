@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icona-192.png">
 <link rel="apple-touch-icon" href="icona-192.png">
-<link rel="stylesheet" href="estil.css?v=7">
+<link rel="stylesheet" href="estil.css?v=8">
 </head>
 <body>
 
@@ -48,6 +48,9 @@
   <div id="buit" class="avis-buit" hidden>
     <p>Encara no hi ha cap llibre.</p>
     <p>Obre el menú (⋮) i tria <b>Importar còpia</b> per carregar el fitxer <b>biblioteca_importacio.zip</b>.</p>
+  </div>
+  <div id="barra-vull" class="barra-vull" hidden>
+    <button id="btn-compartir" class="btn-secundari">Compartir aquesta llista</button>
   </div>
   <main id="graella" class="graella"></main>
   <button id="btn-afegir" class="btn-flotant" aria-label="Afegir llibre">+</button>
@@ -96,6 +99,7 @@
       <label>Acabat<input name="dataFinal" type="date"></label>
     </div>
     <label>Comentari<textarea name="comentari" rows="3"></textarea></label>
+    <label>On l'he vist / qui me'l recomana<input name="recomanacio"></label>
     <div class="dues">
       <label>Sèrie<input name="serie"></label>
       <label>Número<input name="numSerie" inputmode="decimal"></label>
@@ -196,14 +200,16 @@
       <input id="fitxer-importar" type="file" accept=".zip,application/zip" hidden>
     </label>
     <p class="nota">Carrega un fitxer .zip de còpia. <b>Substitueix</b> tot el que hi ha ara a l'app.</p>
-    <p class="nota versio">Versió 7</p>
+    <p class="nota versio">Versió 8</p>
   </div>
 </section>
 
 <!-- Finestra: com vols afegir-lo -->
 <div id="full-afegir" class="fons-modal" hidden>
   <div class="full">
-    <h3>Afegir</h3>
+    <h3 id="afegir-titol">Afegir</h3>
+    <p id="afegir-nota" class="nota" hidden></p>
+    <button data-afegir="mateix" class="btn-principal" hidden>És aquesta mateixa edició</button>
     <button data-afegir="escaner" class="btn-principal">Escanejar codi de barres</button>
     <button data-afegir="cerca" class="btn-secundari">Buscar per títol o ISBN</button>
     <button data-afegir="ebook" class="btn-secundari">Afegir un ebook</button>
@@ -241,7 +247,7 @@
 <div id="carregant" class="carregant" hidden><div><p id="carregant-text">Un moment...</p></div></div>
 <div id="avis" class="avis" hidden></div>
 
-<script src="jszip.min.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="jszip.min.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
