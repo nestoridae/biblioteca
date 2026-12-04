@@ -2,7 +2,7 @@
 
 /* ===================== Protecció contra errors i versions barrejades ===================== */
 
-const VERSIO_APP = '12';
+const VERSIO_APP = '13';
 
 function netejarIRecarregar() {
   // Esborra els fitxers del programa guardats al mòbil (NO les dades dels llibres) i torna a carregar
@@ -92,7 +92,7 @@ const esborrarLlibreBD = (id) => tx(['llibres', 'portades'], 'readwrite', t => {
 
 let llibres = [];
 let ambPortada = new Set();       // ids dels llibres que tenen portada
-const filtre = { estat: 'Llegit', tipus: 'Llibre', text: '', ordre: 'titol', categoria: '', serie: '' };
+const filtre = { estat: '', tipus: 'Llibre', text: '', ordre: 'titol', categoria: '', serie: '' };
 const urlsPortades = new Map();   // id -> URL de la imatge ja carregada
 let actual = null;                // llibre que es mostra a la fitxa
 let editant = null;               // còpia del llibre que s'edita
