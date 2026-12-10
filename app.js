@@ -2,7 +2,7 @@
 
 /* ===================== Protecció contra errors i versions barrejades ===================== */
 
-const VERSIO_APP = '14';
+const VERSIO_APP = '15';
 
 function netejarIRecarregar() {
   // Esborra els fitxers del programa guardats al mòbil (NO les dades dels llibres) i torna a carregar
@@ -805,7 +805,18 @@ function obrirFormulari(ll, opcions = {}) {
   $('#form-avis').hidden = !opcions.avis; $('#form-avis').textContent = opcions.avis || '';
   const e = editant;
   f.titol.value = e.titol || '';
-  f.autors.value = (e.autors || []).join(', ');
+  // Autors: si ja n'hi ha un d'escrit d'una altra manera a la biblioteca, es fa servir el de la biblioteca
+  const canvis = [];
+  e.autors = [...new Set((e.autors || []).map(x => {
+    const ex = autorExistent(x, e.id);
+    if (ex && ex !== x) canvis.push(`«${x}» → «${ex}»`);
+    return ex || x;
+  }))];
+  $('#autors-pista').hidden = !canvis.length;
+  $('#autors-pista').textContent = canvis.length ? 'He fet servir el nom com el tens a la resta de llibres: ' + canvis.join(', ') + '.' : '';
+  $('#nou-autor').value = '';
+  $('#llista-autors').innerHTML = totsElsAutors().map(x => `<option value="${esc(x)}">`).join('');
+  pintarAutorsEdit();
   f.tipus.value = e.tipus; f.format.value = e.format || 'Paper'; f.estat.value = e.estat;
   f.dataInici.value = e.dataInici || ''; f.dataFinal.value = e.dataFinal || '';
   f.comentari.value = e.comentari || '';
@@ -838,6 +849,66 @@ on('#form [name=serie]', 'change', () => {
   pista.textContent = `Ja en tens ${de.length} d'aquesta sèrie` + (nums.length ? ` (números ${nums.join(', ')}).` : '.');
   pista.hidden = false;
   if (!f.numSerie.value && nums.length) f.numSerie.value = Math.floor(nums[nums.length - 1]) + 1;
+});
+
+/* ----- Autors ----- */
+
+// Clau per comparar noms: sense accents, majúscules, punts ni espais ("J.R.R. Tolkien" = "J. R. R. Tolkien")
+const clauNom = (s) => normalitzar(s).replace(/[^a-z0-9]/g, '');
+
+function totsElsAutors(excepteId) {
+  return [...new Set(llibres.filter(l => l.id !== excepteId).flatMap(l => l.autors || []))].sort(colla.compare);
+}
+
+// Busca si l'autor ja és a la biblioteca escrit d'una altra manera
+function autorExistent(nom, excepteId) {
+  const tots = totsElsAutors(excepteId);
+  const k = clauNom(nom);
+  const igual = tots.find(x => clauNom(x) === k);
+  if (igual) return igual;
+  // Mateix cognom i mateixa inicial (p. ex. "J. R. R. Tolkien" i "John Ronald Reuel Tolkien")
+  const parts = normalitzar(nom).replace(/[.]/g, ' ').split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return null;
+  const cognom = parts[parts.length - 1], inicial = parts[0][0];
+  const semblants = tots.filter(x => {
+    const p = normalitzar(x).replace(/[.]/g, ' ').split(/\s+/).filter(Boolean);
+    return p.length >= 2 && p[p.length - 1] === cognom && p[0][0] === inicial;
+  });
+  return semblants.length === 1 ? semblants[0] : null;
+}
+
+function pintarAutorsEdit() {
+  $('#form-autors').innerHTML = editant.autors.length
+    ? editant.autors.map((x, i) => `<button type="button" class="triada" data-i="${i}">${esc(x)} <span aria-hidden="true">✕</span></button>`).join('')
+    : '<span class="nota">Cap autor</span>';
+}
+
+function afegirAutorNou() {
+  const input = $('#nou-autor');
+  const nom = input.value.trim().replace(/\s+/g, ' ');
+  if (!nom) return;
+  const ex = autorExistent(nom, editant.id);
+  const final = ex || nom;
+  if (!editant.autors.includes(final)) editant.autors.push(final);
+  const pista = $('#autors-pista');
+  if (ex && ex !== nom) { pista.textContent = `He fet servir «${ex}», com a la resta dels teus llibres.`; pista.hidden = false; }
+  input.value = '';
+  pintarAutorsEdit();
+}
+
+on('#form-autors', 'click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  editant.autors.splice(Number(b.dataset.i), 1);
+  pintarAutorsEdit();
+});
+on('#btn-nou-autor', 'click', afegirAutorNou);
+on('#nou-autor', 'keydown', e => { if (e.key === 'Enter') { e.preventDefault(); afegirAutorNou(); } });
+// Quan es tria un suggeriment de la llista, s'afegeix directament
+on('#nou-autor', 'input', e => {
+  if (e.inputType === 'insertReplacementText' || !e.inputType) {
+    const v = e.target.value.trim();
+    if (totsElsAutors().includes(v)) afegirAutorNou();
+  }
 });
 
 function pintarCategoriesEdit() {
@@ -953,14 +1024,14 @@ on('#btn-generar-portada', 'click', async () => {
   const f = $('#form');
   const titol = f.titol.value.trim();
   if (!titol) { avis('Primer posa-hi el títol'); return; }
-  posarNovaPortada(await generarPortada(titol, f.autors.value.trim()));
+  posarNovaPortada(await generarPortada(titol, editant.autors.join(', ')));
 });
 
 /* ----- Buscar portada a internet ----- */
 
 function obrirPanellPortades() {
   const f = $('#form');
-  const autor = llistaDeText(f.autors.value)[0] || '';
+  const autor = editant.autors[0] || '';
   $('#portades-text').value = (f.titol.value.trim() + ' ' + autor).trim();
   $('#panell-portades').hidden = false;
   buscarPortades(true);
@@ -1024,7 +1095,7 @@ on('#btn-desar', 'click', async () => {
   if (!f.titol.value.trim()) { avis('Cal posar-hi un títol'); f.titol.focus(); return; }
   const e = editant;
   e.titol = f.titol.value.trim();
-  e.autors = llistaDeText(f.autors.value);
+  if ($('#nou-autor').value.trim()) afegirAutorNou();   // per si s'ha escrit i no s'ha tocat Afegir
   e.tipus = f.tipus.value; e.format = f.format.value; e.estat = f.estat.value;
   e.dataInici = f.dataInici.value || null; e.dataFinal = f.dataFinal.value || null;
   e.comentari = f.comentari.value.trim();

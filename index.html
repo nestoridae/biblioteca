@@ -8,9 +8,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icona-192.png">
 <link rel="apple-touch-icon" href="icona-192.png">
-<link rel="stylesheet" href="estil.css?v=14">
+<link rel="stylesheet" href="estil.css?v=15">
 </head>
-<body data-versio="14">
+<body data-versio="15">
 
 <!-- LLISTA -->
 <section id="vista-llista" class="vista">
@@ -86,7 +86,14 @@
       </div>
     </div>
     <label>Títol<input name="titol" required></label>
-    <label>Autors <small>(separats per comes)</small><input name="autors"></label>
+    <label>Autors</label>
+    <div id="form-autors" class="xips-cat"></div>
+    <div class="fila-isbn">
+      <input id="nou-autor" list="llista-autors" placeholder="Escriu un autor" autocomplete="off">
+      <button type="button" id="btn-nou-autor" class="btn-secundari">Afegir</button>
+    </div>
+    <datalist id="llista-autors"></datalist>
+    <p id="autors-pista" class="nota" hidden></p>
     <div class="dues">
       <label>Tipus<select name="tipus"><option>Llibre</option><option>Còmic</option></select></label>
       <label>Format<select name="format"><option>Paper</option><option>Ebook</option></select></label>
@@ -213,7 +220,7 @@
       <button id="btn-desar-clau" class="btn-principal">Desar</button>
     </div>
     <p class="nota">La clau es guarda només en aquest mòbil.</p>
-    <p class="nota versio">Versió 14</p>
+    <p class="nota versio">Versió 15</p>
   </div>
 </section>
 
@@ -260,7 +267,7 @@
 <div id="carregant" class="carregant" hidden><div><p id="carregant-text">Un moment...</p></div></div>
 <div id="avis" class="avis" hidden></div>
 
-<script src="jszip.min.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="jszip.min.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
