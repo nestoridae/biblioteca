@@ -8,9 +8,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icona-192.png">
 <link rel="apple-touch-icon" href="icona-192.png">
-<link rel="stylesheet" href="estil.css?v=15">
+<link rel="stylesheet" href="estil.css?v=16">
 </head>
-<body data-versio="15">
+<body data-versio="16">
 
 <!-- LLISTA -->
 <section id="vista-llista" class="vista">
@@ -195,6 +195,19 @@
   </div>
 </section>
 
+<!-- AUTORS REPETITS -->
+<section id="vista-autors" class="vista" hidden>
+  <header class="barra">
+    <button class="btn-icona" data-tornar aria-label="Tornar">←</button>
+    <span>Autors repetits</span><span></span>
+  </header>
+  <div class="menu">
+    <p class="nota">Són autors que semblen el mateix escrit de maneres diferents. Tria el nom que vols mantenir i toca <b>Unificar</b>: es canviarà a tots els seus llibres. Si no són la mateixa persona, toca <b>No són el mateix</b> i no tornaran a sortir.</p>
+    <p class="nota">Abans de començar, és bona idea fer una còpia de seguretat (menú ⋮).</p>
+    <div id="autors-grups"></div>
+  </div>
+</section>
+
 <!-- MENÚ -->
 <section id="vista-menu" class="vista" hidden>
   <header class="barra">
@@ -206,6 +219,8 @@
     <button id="btn-estadistiques" class="btn-principal">Estadístiques</button>
     <p class="nota"></p>
     <button id="btn-senseportada" class="btn-secundari">Llibres sense portada</button>
+    <p class="nota"></p>
+    <button id="btn-autors" class="btn-secundari">Autors repetits</button>
     <p class="nota"></p>
     <button id="btn-exportar" class="btn-principal">Fer còpia de seguretat</button>
     <p class="nota">Desa un fitxer .zip amb tots els llibres i les portades. Guarda'l fora del mòbil (Google Drive, ordinador...).</p>
@@ -220,7 +235,7 @@
       <button id="btn-desar-clau" class="btn-principal">Desar</button>
     </div>
     <p class="nota">La clau es guarda només en aquest mòbil.</p>
-    <p class="nota versio">Versió 15</p>
+    <p class="nota versio">Versió 16</p>
   </div>
 </section>
 
@@ -267,7 +282,7 @@
 <div id="carregant" class="carregant" hidden><div><p id="carregant-text">Un moment...</p></div></div>
 <div id="avis" class="avis" hidden></div>
 
-<script src="jszip.min.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="jszip.min.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 
 /* ===================== Protecció contra errors i versions barrejades ===================== */
 
-const VERSIO_APP = '15';
+const VERSIO_APP = '16';
 
 function netejarIRecarregar() {
   // Esborra els fitxers del programa guardats al mòbil (NO les dades dels llibres) i torna a carregar
@@ -249,7 +249,7 @@ async function buscarPerText(text, autor) {
 /* ===================== Navegació ===================== */
 // Cada pantalla queda a l'historial perquè el botó "enrere" del mòbil funcioni.
 
-const vistes = ['llista', 'fitxa', 'form', 'menu', 'escaner', 'cercaweb', 'senseportada', 'estadistiques'];
+const vistes = ['llista', 'fitxa', 'form', 'menu', 'escaner', 'cercaweb', 'senseportada', 'estadistiques', 'autors'];
 
 function mostrarVista(nom) {
   vistes.forEach(v => { $('#vista-' + v).hidden = (v !== nom); });
@@ -268,13 +268,14 @@ function anarA(nom, dades = {}, substituir = false) {
 function pintarVista(estat) {
   const v = estat?.v || 'llista';
   if (v !== 'escaner') aturarCamera();
-  if (['llista', 'fitxa', 'menu', 'estadistiques', 'senseportada'].includes(v)) conversio = null;
+  if (['llista', 'fitxa', 'menu', 'estadistiques', 'senseportada', 'autors'].includes(v)) conversio = null;
   tancarModals();
   if (v === 'fitxa') { actual = llibres.find(l => l.id === estat.id); if (!actual) return pintarVista({}); pintarFitxa(); }
   if (v === 'form' && !editant) return pintarVista({});
   if (v === 'menu') pintarMenu();
   if (v === 'senseportada') pintarSensePortada();
   if (v === 'estadistiques') pintarEstadistiques();
+  if (v === 'autors') pintarAutorsRepetits();
   if (v === 'escaner') { mostrarVista(v); return iniciarCamera(); }
   mostrarVista(v);
 }
@@ -1292,6 +1293,81 @@ on('#est-tipus', 'click', e => {
 });
 on('#btn-estadistiques', 'click', () => { estTipus = null; anarA('estadistiques'); });
 
+
+/* ===================== Unificar autors repetits ===================== */
+
+function llegirIgnorats() { try { return JSON.parse(llegirPreferencia('autorsIgnorats', '[]')); } catch { return []; } }
+
+// Grups d'autors que semblen la mateixa persona
+function grupsAutors() {
+  const tots = [...new Set(llibres.flatMap(l => l.autors || []))];
+  const pare = new Map(tots.map(a => [a, a]));
+  const arrel = (x) => { while (pare.get(x) !== x) x = pare.get(x); return x; };
+  const unir = (x, y) => { const rx = arrel(x), ry = arrel(y); if (rx !== ry) pare.set(ry, rx); };
+  const perClau = new Map(), perCognom = new Map();
+  for (const a of tots) {
+    const k = clauNom(a);
+    if (perClau.has(k)) unir(perClau.get(k), a); else perClau.set(k, a);
+    const p = normalitzar(a).replace(/[.\-]/g, ' ').split(/\s+/).filter(Boolean);
+    if (p.length >= 2) {
+      const kc = p[p.length - 1] + '|' + p[0][0];
+      if (perCognom.has(kc)) unir(perCognom.get(kc), a); else perCognom.set(kc, a);
+    }
+  }
+  const grups = new Map();
+  for (const a of tots) { const r = arrel(a); if (!grups.has(r)) grups.set(r, []); grups.get(r).push(a); }
+  const ignorats = new Set(llegirIgnorats());
+  return [...grups.values()].filter(g => g.length > 1)
+    .map(g => g.sort(colla.compare))
+    .filter(g => !ignorats.has(g.join('|')))
+    .sort((x, y) => colla.compare(x[0], y[0]));
+}
+
+function llibresDe(autor) { return llibres.filter(l => (l.autors || []).includes(autor)); }
+
+function pintarAutorsRepetits() {
+  const cont = $('#autors-grups');
+  const grups = grupsAutors();
+  if (!grups.length) { cont.innerHTML = '<p class="destacat">No hi ha cap autor repetit.</p>'; return; }
+  cont.innerHTML = grups.map((g, i) => {
+    // Per defecte: el que té més llibres; si empaten, el que té accents
+    const millor = [...g].sort((x, y) => llibresDe(y).length - llibresDe(x).length
+      || (/[^\x00-\x7f]/.test(y) ? 1 : 0) - (/[^\x00-\x7f]/.test(x) ? 1 : 0))[0];
+    return `<div class="grup-autor" data-i="${i}">
+      ${g.map(a => `<label class="opcio-autor"><input type="radio" name="g${i}" value="${esc(a)}"${a === millor ? ' checked' : ''}>
+        <span>${esc(a)} <small>(${llibresDe(a).length} ${llibresDe(a).length === 1 ? 'llibre' : 'llibres'})</small></span></label>`).join('')}
+      <div class="dues"><button class="btn-principal" data-accio="unificar">Unificar</button>
+      <button class="btn-secundari" data-accio="ignorar">No són el mateix</button></div></div>`;
+  }).join('');
+  cont.dataset.grups = JSON.stringify(grups);
+}
+
+on('#autors-grups', 'click', async e => {
+  const b = e.target.closest('button[data-accio]'); if (!b) return;
+  const caixa = b.closest('.grup-autor');
+  const grup = JSON.parse($('#autors-grups').dataset.grups)[Number(caixa.dataset.i)];
+  if (b.dataset.accio === 'ignorar') {
+    desarPreferencia('autorsIgnorats', JSON.stringify([...llegirIgnorats(), grup.join('|')]));
+    pintarAutorsRepetits(); return;
+  }
+  const triat = caixa.querySelector('input:checked')?.value;
+  if (!triat) return;
+  const afectats = llibres.filter(l => (l.autors || []).some(a => grup.includes(a) && a !== triat));
+  try {
+    await tx('llibres', 'readwrite', t => {
+      const m = t.objectStore('llibres');
+      afectats.forEach(l => {
+        l.autors = [...new Set(l.autors.map(a => grup.includes(a) ? triat : a))];
+        m.put(l);
+      });
+    });
+  } catch (err) { avis('No s\'ha pogut desar: ' + err.message); return; }
+  avis(`«${triat}»: ${afectats.length} ${afectats.length === 1 ? 'llibre canviat' : 'llibres canviats'}`);
+  pintarAutorsRepetits(); pintarLlista();
+});
+
+on('#btn-autors', 'click', () => anarA('autors'));
+
 /* ===================== Menú: còpia de seguretat ===================== */
 
 function pintarMenu() {
@@ -1299,6 +1375,7 @@ function pintarMenu() {
   const sense = llibres.filter(l => !ambPortada.has(l.id)).length;
   $('#menu-resum').textContent = `Tens ${n} llibres i còmics, ${n - sense} amb portada.`;
   $('#btn-senseportada').textContent = `Llibres sense portada (${sense})`;
+  $('#btn-autors').textContent = `Autors repetits (${grupsAutors().length})`;
   $('#clau-google').value = clauGoogle();
   $('#estat-clau').textContent = clauGoogle() ? 'Google Books: activat.' : 'Google Books: no activat. Sense clau, molts llibres nous no es troben.';
 }

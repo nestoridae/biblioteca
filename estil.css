@@ -224,3 +224,10 @@ html, body { overflow-x: hidden; }
 .targeta { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .targeta img { -webkit-user-drag: none; pointer-events: none; }
 .menu-apartat { margin: 18px 0 0; font-size: 1rem; }
+
+/* Autors repetits */
+.grup-autor { background: var(--paper); border-radius: 8px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.opcio-autor { display: flex; gap: 10px; align-items: center; font-size: 1rem; }
+.opcio-autor input { width: 20px; height: 20px; }
+.opcio-autor small { color: var(--suau); }
+.grup-autor .dues button { padding: 10px; }
