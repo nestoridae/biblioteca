@@ -8,9 +8,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icona-192.png">
 <link rel="apple-touch-icon" href="icona-192.png">
-<link rel="stylesheet" href="estil.css?v=13">
+<link rel="stylesheet" href="estil.css?v=14">
 </head>
-<body data-versio="13">
+<body data-versio="14">
 
 <!-- LLISTA -->
 <section id="vista-llista" class="vista">
@@ -206,7 +206,14 @@
       <input id="fitxer-importar" type="file" accept=".zip,application/zip" hidden>
     </label>
     <p class="nota">Carrega un fitxer .zip de còpia. <b>Substitueix</b> tot el que hi ha ara a l'app.</p>
-    <p class="nota versio">Versió 13</p>
+    <h3 class="menu-apartat">Google Books</h3>
+    <p id="estat-clau" class="nota"></p>
+    <div class="fila-isbn">
+      <input id="clau-google" placeholder="Enganxa aquí la clau" autocomplete="off" spellcheck="false">
+      <button id="btn-desar-clau" class="btn-principal">Desar</button>
+    </div>
+    <p class="nota">La clau es guarda només en aquest mòbil.</p>
+    <p class="nota versio">Versió 14</p>
   </div>
 </section>
 
@@ -253,7 +260,7 @@
 <div id="carregant" class="carregant" hidden><div><p id="carregant-text">Un moment...</p></div></div>
 <div id="avis" class="avis" hidden></div>
 
-<script src="jszip.min.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="jszip.min.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

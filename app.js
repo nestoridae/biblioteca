@@ -2,7 +2,7 @@
 
 /* ===================== Protecció contra errors i versions barrejades ===================== */
 
-const VERSIO_APP = '13';
+const VERSIO_APP = '14';
 
 function netejarIRecarregar() {
   // Esborra els fitxers del programa guardats al mòbil (NO les dades dels llibres) i torna a carregar
@@ -187,6 +187,20 @@ async function descarregarImatge(url) {
 
 const portadaOL = (idPortada, mida = 'M') => `https://covers.openlibrary.org/b/id/${idPortada}-${mida}.jpg`;
 
+// Google Books: sense clau gairebé sempre diu que s'ha esgotat la quota. Amb una clau pròpia (gratuïta) funciona.
+const clauGoogle = () => llegirPreferencia('clauGoogle', '').trim();
+function urlGoogle(consulta, max = 1) {
+  const clau = clauGoogle();
+  return `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(consulta)}&maxResults=${max}` + (clau ? `&key=${encodeURIComponent(clau)}` : '');
+}
+function dadesGoogle(v) {
+  const isbn = (v.industryIdentifiers || []).find(x => x.type === 'ISBN_13')?.identifier
+    || (v.industryIdentifiers || []).find(x => x.type === 'ISBN_10')?.identifier || null;
+  return { titol: v.title + (v.subtitle ? ': ' + v.subtitle : ''), autors: v.authors || [], editorial: v.publisher || null,
+    dataPublicacio: v.publishedDate || null, pagines: v.pageCount || null, sinopsi: v.description || null, isbn,
+    miniatura: (v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail || '').replace('http:', 'https:') || null };
+}
+
 // Busca les dades d'un llibre pel seu ISBN. Torna null si no el troba enlloc.
 async function buscarPerISBN(isbn) {
   const i13 = isbn13(isbn) || isbn;
@@ -205,16 +219,17 @@ async function buscarPerISBN(isbn) {
       };
     }
   } catch { /* provem Google */ }
-  if (!d || !d.pagines || !d.editorial) {
+  if (!d || !d.pagines || !d.editorial || !d.sinopsi) {
     try {
-      const g = await demanarJSON(`https://www.googleapis.com/books/v1/volumes?q=isbn:${i13}`);
+      const g = await demanarJSON(urlGoogle('isbn:' + i13));
       const v = g.items?.[0]?.volumeInfo;
       if (v) {
-        d = d || { titol: v.title + (v.subtitle ? ': ' + v.subtitle : ''), autors: v.authors || [] };
-        d.editorial = d.editorial || v.publisher || null;
-        d.dataPublicacio = d.dataPublicacio || v.publishedDate || null;
-        d.pagines = d.pagines || v.pageCount || null;
-        d.sinopsi = v.description || null;
+        const x = dadesGoogle(v);
+        d = d || { titol: x.titol, autors: x.autors };
+        d.editorial = d.editorial || x.editorial;
+        d.dataPublicacio = d.dataPublicacio || x.dataPublicacio;
+        d.pagines = d.pagines || x.pagines;
+        d.sinopsi = d.sinopsi || x.sinopsi;
       }
     } catch { /* Google de vegades no respon: no passa res */ }
   }
@@ -669,7 +684,7 @@ async function afegirPerISBN(isbn, substituir, preset = {}) {
   if (d?.portadaUrl) { try { portada = await descarregarImatge(d.portadaUrl); } catch { /* sense portada */ } }
   if (!portada) { try { portada = await descarregarImatge(`https://covers.openlibrary.org/b/isbn/${i13}-L.jpg?default=false`); } catch { /* res */ } }
   carregant(false);
-  const avisText = !d ? 'No he trobat aquest ISBN a internet. Omple les dades a mà.'
+  const avisText = !d ? `He llegit l'ISBN ${i13}, però no surt a les bases de dades de llibres${clauGoogle() ? '' : ' (Google Books no està activat: mira-ho al menú ⋮)'}. Escriu el títol i l'autor i fes una foto de la portada amb «Foto o galeria».`
     : !portada ? 'He trobat les dades però no la portada. Pots buscar-la, fer-hi una foto o generar-ne una.' : '';
   obrirFormulari(null, { nou: { ...(d || {}), isbn: i13, ...preset }, portada, avis: avisText, substituir });
 }
@@ -700,14 +715,23 @@ async function ferCercaWeb() {
   const estat = $('#cercaweb-estat'), cont = $('#cercaweb-resultats');
   estat.textContent = 'Buscant...'; cont.innerHTML = '';
   $('#btn-cercaweb-ma').hidden = false;
-  let docs;
-  try { docs = await buscarPerText(text); }
-  catch { estat.textContent = 'No s\'ha pogut connectar. Comprova que tens internet.'; return; }
+  let docs = [];
+  const [ol, gg] = await Promise.allSettled([
+    buscarPerText(text),
+    clauGoogle() ? demanarJSON(urlGoogle(text, 15), 15) : Promise.resolve({ items: [] }),
+  ]);
+  const deGoogle = gg.status === 'fulfilled' ? (gg.value.items || []).map(it => ({ google: dadesGoogle(it.volumeInfo) })) : [];
+  // Primer Google (té més llibres en castellà i català), després Open Library
+  docs = [...deGoogle.map(x => ({ ...x, title: x.google.titol, author_name: x.google.autors,
+    first_publish_year: (x.google.dataPublicacio || '').slice(0, 4) })),
+    ...(ol.status === 'fulfilled' ? ol.value : [])];
+  if (ol.status === 'rejected' && gg.status === 'rejected') { estat.textContent = 'No s\'ha pogut connectar. Comprova que tens internet.'; return; }
   estat.textContent = docs.length ? 'Toca el llibre que busques:' : 'No he trobat res. Prova amb menys paraules o afegeix-lo a mà.';
   docs.forEach(doc => {
     const b = document.createElement('button');
     b.className = 'resultat';
-    b.innerHTML = `${doc.cover_i ? `<img src="${portadaOL(doc.cover_i, 'S')}" alt="">` : '<div class="buida"></div>'}
+    const mini = doc.google ? doc.google.miniatura : (doc.cover_i ? portadaOL(doc.cover_i, 'S') : null);
+    b.innerHTML = `${mini ? `<img src="${esc(mini)}" alt="">` : '<div class="buida"></div>'}
       <div><div class="t">${esc(doc.title)}</div>
       <div class="a">${esc((doc.author_name || []).slice(0, 3).join(', '))}${doc.first_publish_year ? ' · ' + doc.first_publish_year : ''}</div></div>`;
     b.addEventListener('click', () => triarResultat(doc, preset));
@@ -716,6 +740,7 @@ async function ferCercaWeb() {
 }
 
 async function triarResultat(doc, preset) {
+  if (doc.google) return triarResultatGoogle(doc.google, preset);
   carregant('Carregant les dades...');
   const nou = {
     titol: doc.title, autors: (doc.author_name || []).slice(0, 4),
@@ -734,6 +759,20 @@ async function triarResultat(doc, preset) {
   carregant(false);
   obrirFormulari(null, { nou, portada,
     avis: 'Revisa les dades abans de desar. Si és d\'una altra edició, pots canviar el que calgui.' });
+}
+
+async function triarResultatGoogle(g, preset) {
+  carregant('Carregant les dades...');
+  const nou = { titol: g.titol, autors: g.autors.slice(0, 4), editorial: g.editorial, dataPublicacio: g.dataPublicacio,
+    pagines: preset.format === 'Ebook' ? null : g.pagines, sinopsi: g.sinopsi, ...preset };
+  if (preset.format !== 'Ebook' && g.isbn) nou.isbn = isbn13(g.isbn) || g.isbn;
+  // Les imatges de Google no es poden desar; provem la portada d'Open Library per ISBN
+  let portada = null;
+  const i13 = isbn13(g.isbn);
+  if (i13) { try { portada = await descarregarImatge(`https://covers.openlibrary.org/b/isbn/${i13}-L.jpg?default=false`); } catch { /* res */ } }
+  carregant(false);
+  obrirFormulari(null, { nou, portada, avis: portada ? 'Revisa les dades abans de desar.'
+    : 'Revisa les dades abans de desar. No he trobat la portada: prova «Buscar portada» o fes-ne una foto.' });
 }
 
 on('#btn-cercaweb', 'click', ferCercaWeb);
@@ -1060,6 +1099,17 @@ function pintarSensePortada() {
 
 on('#btn-senseportada', 'click', () => anarA('senseportada'));
 
+on('#btn-desar-clau', 'click', async () => {
+  const clau = $('#clau-google').value.trim();
+  desarPreferencia('clauGoogle', clau);
+  if (!clau) { avis('Clau esborrada'); pintarMenu(); return; }
+  try {
+    await demanarJSON(urlGoogle('isbn:9788401474637'));
+    avis('Clau desada. Google Books funciona.');
+  } catch (err) { avis('He desat la clau, però Google respon amb error (' + err.message + '). Revisa-la.'); }
+  pintarMenu();
+});
+
 
 /* ===================== Estadístiques ===================== */
 
@@ -1178,6 +1228,8 @@ function pintarMenu() {
   const sense = llibres.filter(l => !ambPortada.has(l.id)).length;
   $('#menu-resum').textContent = `Tens ${n} llibres i còmics, ${n - sense} amb portada.`;
   $('#btn-senseportada').textContent = `Llibres sense portada (${sense})`;
+  $('#clau-google').value = clauGoogle();
+  $('#estat-clau').textContent = clauGoogle() ? 'Google Books: activat.' : 'Google Books: no activat. Sense clau, molts llibres nous no es troben.';
 }
 
 on('#btn-exportar', 'click', async () => {

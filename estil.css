@@ -223,3 +223,4 @@ html, body { overflow-x: hidden; }
 .recomanar { margin-top: 12px; }
 .targeta { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .targeta img { -webkit-user-drag: none; pointer-events: none; }
+.menu-apartat { margin: 18px 0 0; font-size: 1rem; }
