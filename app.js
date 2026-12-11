@@ -2,7 +2,7 @@
 
 /* ===================== Protecció contra errors i versions barrejades ===================== */
 
-const VERSIO_APP = '19';
+const VERSIO_APP = '20';
 
 function netejarIRecarregar() {
   // Esborra els fitxers del programa guardats al mòbil (NO les dades dels llibres) i torna a carregar
@@ -283,7 +283,7 @@ async function buscarPerText(text, autor) {
 /* ===================== Navegació ===================== */
 // Cada pantalla queda a l'historial perquè el botó "enrere" del mòbil funcioni.
 
-const vistes = ['llista', 'fitxa', 'form', 'menu', 'escaner', 'cercaweb', 'senseportada', 'estadistiques', 'autors'];
+const vistes = ['llista', 'fitxa', 'form', 'menu', 'escaner', 'cercaweb', 'senseportada', 'estadistiques', 'autors', 'classificar'];
 
 function mostrarVista(nom) {
   vistes.forEach(v => { $('#vista-' + v).hidden = (v !== nom); });
@@ -302,7 +302,7 @@ function anarA(nom, dades = {}, substituir = false) {
 function pintarVista(estat) {
   const v = estat?.v || 'llista';
   if (v !== 'escaner') aturarCamera();
-  if (['llista', 'fitxa', 'menu', 'estadistiques', 'senseportada', 'autors'].includes(v)) conversio = null;
+  if (['llista', 'fitxa', 'menu', 'estadistiques', 'senseportada', 'autors', 'classificar'].includes(v)) conversio = null;
   tancarModals();
   if (v === 'fitxa') { actual = llibres.find(l => l.id === estat.id); if (!actual) return pintarVista({}); pintarFitxa(); }
   if (v === 'form' && !editant) return pintarVista({});
@@ -310,6 +310,7 @@ function pintarVista(estat) {
   if (v === 'senseportada') pintarSensePortada();
   if (v === 'estadistiques') pintarEstadistiques();
   if (v === 'autors') pintarAutorsRepetits();
+  if (v === 'classificar') { classif.desfer = []; pintarClassificar(); }
   if (v === 'escaner') { mostrarVista(v); return iniciarCamera(); }
   mostrarVista(v);
 }
@@ -1159,7 +1160,7 @@ on('#btn-desar', 'click', async () => {
   const meu = e.meu; delete e.meu;
   e.lectors = { ...(e.lectors || {}) };
   if (e.propietat === 'Tinc') {
-    e.lectors[usuari] = { estat: f.estat.value, dataInici: f.dataInici.value || null, dataFinal: f.dataFinal.value || null,
+    e.lectors[usuari] = { ...(e.lectors[usuari] || {}), estat: f.estat.value, dataInici: f.dataInici.value || null, dataFinal: f.dataFinal.value || null,
       nota: meu.nota ?? null, modificat: new Date().toISOString() };
   }
   e.comentari = f.comentari.value.trim();
@@ -1360,6 +1361,73 @@ on('#est-tipus', 'click', e => {
 });
 on('#btn-estadistiques', 'click', () => { estTipus = null; anarA('estadistiques'); });
 
+/* ===================== Classificar els meus pendents ===================== */
+// Mostra un per un els pendents de la persona actual que encara no ha revisat.
+// "Pendent" el deixa com a pendent i apunta que ja està revisat (lectors[u].revisat),
+// "No és per mi" i "Ja l'he llegit" canvien l'estat. Tot és només de qui fa servir l'app.
+
+const classif = { desfer: [] };
+
+const perClassificar = () => llibres
+  .filter(l => !esVull(l) && lec(l).estat === 'Pendent' && !lec(l).revisat)
+  .sort((a, b) => colla.compare(a.tipus, b.tipus) || colla.compare(cognom(a), cognom(b)) || colla.compare(a.titol, b.titol));
+
+// Desa un canvi de les dades de lectura sense marcar el llibre com a modificat
+// (així, en sincronitzar, no trepitja canvis de l'altra persona al títol, l'autor...)
+function desarLectura(ll) {
+  return tx('llibres', 'readwrite', t => { t.objectStore('llibres').put(ll); }).then(() => marcarPendent(ll.id));
+}
+
+async function pintarClassificar() {
+  const cua = perClassificar();
+  const el = $('#classificar-contingut');
+  $('#btn-classif-desfer').hidden = !classif.desfer.length;
+  if (!cua.length) {
+    el.innerHTML = `<p class="avis-buit">Ja has revisat tots els teus pendents.</p>
+      <p class="nota">Els llibres nous que s'afegeixin sortiran aquí com a pendents per revisar.</p>`;
+    return;
+  }
+  const ll = cua[0];
+  const url = ambPortada.has(ll.id) ? await urlPortada(ll.id) : null;
+  el.innerHTML = `
+    <p class="nota">${esc(nomDe(usuari))}: en queden ${fmt(cua.length)} per revisar.</p>
+    ${url ? `<img class="portada-gran" src="${url}" alt="">` : '<div class="portada-gran sense-portada">Sense portada</div>'}
+    <h2>${esc(ll.titol)}</h2>
+    <div class="autors">${esc((ll.autors || []).join(', '))}</div>
+    <div class="nota">${esc([ll.tipus, ll.serie ? ll.serie + (ll.numSerie != null ? ' #' + ll.numSerie : '') : '', (ll.categories || []).join(', ')].filter(Boolean).join(' · '))}</div>
+    <div class="botons-classif">
+      <button class="btn-principal" data-classif="Pendent">Pendent</button>
+      <button class="btn-secundari" data-classif="No és per mi">No és per mi</button>
+      <button class="btn-text" data-classif="Llegit">Ja l'he llegit</button>
+    </div>`;
+  el.dataset.id = ll.id;
+}
+
+on('#classificar-contingut', 'click', async e => {
+  const b = e.target.closest('[data-classif]'); if (!b) return;
+  const ll = llibres.find(l => l.id === $('#classificar-contingut').dataset.id); if (!ll) return;
+  const abans = ll.lectors?.[usuari] ? { ...ll.lectors[usuari] } : null;
+  ll.lectors = { ...(ll.lectors || {}) };
+  ll.lectors[usuari] = { ...lec(ll), estat: b.dataset.classif, revisat: true, modificat: new Date().toISOString() };
+  classif.desfer.push({ id: ll.id, abans });
+  await desarLectura(ll);
+  pintarLlista();
+  pintarClassificar();
+});
+
+on('#btn-classif-desfer', 'click', async () => {
+  const u = classif.desfer.pop(); if (!u) return;
+  const ll = llibres.find(l => l.id === u.id); if (!ll) return pintarClassificar();
+  ll.lectors = { ...(ll.lectors || {}) };
+  if (u.abans) ll.lectors[usuari] = { ...u.abans, modificat: new Date().toISOString() };
+  else ll.lectors[usuari] = { estat: 'Pendent', modificat: new Date().toISOString() };
+  await desarLectura(ll);
+  pintarLlista();
+  pintarClassificar();
+});
+
+on('#btn-classificar', 'click', () => anarA('classificar'));
+
 
 /* ===================== Unificar autors repetits ===================== */
 
@@ -1443,6 +1511,7 @@ function pintarMenu() {
   const n = llibres.length;
   const sense = llibres.filter(l => !ambPortada.has(l.id)).length;
   $('#menu-resum').textContent = `Tens ${n} llibres i còmics, ${n - sense} amb portada.`;
+  $('#btn-classificar').textContent = `Classificar els meus pendents (${fmt(perClassificar().length)})`;
   $('#menu-usuari').textContent = `Ets ${nomDe(usuari)}. Les teves dades de lectura (llegit, dates i nota) són només teves.`;
   $('#btn-canviar-usuari').textContent = `No sóc ${nomDe(usuari)}: canviar a ${nomDe(altra())}`;
   $('#btn-senseportada').textContent = `Llibres sense portada (${sense})`;

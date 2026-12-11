@@ -8,9 +8,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icona-192.png">
 <link rel="apple-touch-icon" href="icona-192.png">
-<link rel="stylesheet" href="estil.css?v=19">
+<link rel="stylesheet" href="estil.css?v=20">
 </head>
-<body data-versio="19">
+<body data-versio="20">
 
 <!-- LLISTA -->
 <section id="vista-llista" class="vista">
@@ -98,7 +98,7 @@
       <label>Tipus<select name="tipus"><option>Llibre</option><option>Còmic</option></select></label>
       <label>Format<select name="format"><option>Paper</option><option>Ebook</option></select></label>
     </div>
-    <label>Estat <small>(<span class="nom-usuari"></span>)</small><select name="estat"><option>Llegit</option><option>Pendent</option><option>Vull aconseguir-lo</option></select></label>
+    <label>Estat <small>(<span class="nom-usuari"></span>)</small><select name="estat"><option>Llegit</option><option>Pendent</option><option>No és per mi</option><option>Vull aconseguir-lo</option></select></label>
     <label>Nota <small>(<span class="nom-usuari"></span>)</small></label>
     <div id="form-estrelles" class="estrelles-edit"></div>
     <div class="dues">
@@ -208,6 +208,16 @@
   </div>
 </section>
 
+<!-- CLASSIFICAR PENDENTS -->
+<section id="vista-classificar" class="vista" hidden>
+  <header class="barra">
+    <button class="btn-icona" data-tornar aria-label="Tornar">←</button>
+    <span>Classificar pendents</span>
+    <span><button id="btn-classif-desfer" class="btn-text" hidden>Desfer</button></span>
+  </header>
+  <div class="classificar" id="classificar-contingut"></div>
+</section>
+
 <!-- MENÚ -->
 <section id="vista-menu" class="vista" hidden>
   <header class="barra">
@@ -220,6 +230,9 @@
     <button id="btn-canviar-usuari" class="btn-secundari"></button>
     <p class="nota"></p>
     <button id="btn-estadistiques" class="btn-principal">Estadístiques</button>
+    <p class="nota"></p>
+    <button id="btn-classificar" class="btn-secundari">Classificar els meus pendents</button>
+    <p class="nota">Revisa un per un els teus pendents: deixa'ls com a pendents o marca'ls com a «No és per mi». Així a Pendents només hi veus els que et vols llegir.</p>
     <p class="nota"></p>
     <button id="btn-senseportada" class="btn-secundari">Llibres sense portada</button>
     <p class="nota"></p>
@@ -248,7 +261,7 @@
       <button id="btn-desar-clau" class="btn-principal">Desar</button>
     </div>
     <p class="nota">La clau es guarda només en aquest mòbil.</p>
-    <p class="nota versio">Versió 19</p>
+    <p class="nota versio">Versió 20</p>
   </div>
 </section>
 
@@ -317,7 +330,7 @@
 <div id="carregant" class="carregant" hidden><div><p id="carregant-text">Un moment...</p></div></div>
 <div id="avis" class="avis" hidden></div>
 
-<script src="jszip.min.js?v=19"></script>
-<script src="app.js?v=19"></script>
+<script src="jszip.min.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

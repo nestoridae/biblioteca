@@ -233,3 +233,14 @@ html, body { overflow-x: hidden; }
 .opcio-autor input { width: 20px; height: 20px; }
 .opcio-autor small { color: var(--suau); }
 .grup-autor .dues button { padding: 10px; }
+
+/* Classificar pendents */
+.classificar { padding: 16px; text-align: center; }
+.classificar .portada-gran { display: block; max-width: 60%; max-height: 42vh; margin: 8px auto 14px;
+  border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.classificar .sense-portada { width: 45%; aspect-ratio: 2 / 3; display: flex; align-items: center; justify-content: center;
+  background: #ddd; color: #666; }
+.classificar h2 { margin: 0 0 4px; font-size: 1.3rem; }
+.classificar .autors { color: var(--suau); margin-bottom: 6px; }
+.botons-classif { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.barra #btn-classif-desfer { color: #fff; }
