@@ -2,7 +2,7 @@
 
 /* ===================== Protecció contra errors i versions barrejades ===================== */
 
-const VERSIO_APP = '18';
+const VERSIO_APP = '19';
 
 function netejarIRecarregar() {
   // Esborra els fitxers del programa guardats al mòbil (NO les dades dels llibres) i torna a carregar
@@ -997,17 +997,21 @@ on('#nova-categoria', 'keydown', e => { if (e.key === 'Enter') { e.preventDefaul
 function pintarEstrellesEdit() {
   const cont = $('#form-estrelles');
   const n = editant.meu.nota || 0;
+  // Una estrella = un botó. Tocar-la posa la nota sencera; tornar-la a tocar posa la mitja (4 → 3,5 → 4...).
   cont.innerHTML = [1, 2, 3, 4, 5].map(i => {
     const ple = Math.max(0, Math.min(1, n - (i - 1))) * 100;
-    return `<span class="estrella">☆<span class="ple" style="width:${ple}%">★</span>
-      <button type="button" data-v="${i - 0.5}" aria-label="${i - 0.5} estrelles"></button>
-      <button type="button" data-v="${i}" aria-label="${i} estrelles"></button></span>`;
-  }).join('') + `<button type="button" class="treure">${editant.meu.nota != null ? 'Sense nota' : ''}</button>`;
+    return `<button type="button" class="estrella" data-v="${i}" aria-label="${i} estrelles"><span class="g">☆<span class="ple" style="width:${ple}%">★</span></span></button>`;
+  }).join('') + `<span class="valor-nota">${editant.meu.nota != null ? String(editant.meu.nota).replace('.', ',') : ''}</span>`
+    + `<button type="button" class="treure">${editant.meu.nota != null ? 'Sense nota' : ''}</button>`;
 }
 
 on('#form-estrelles', 'click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  editant.meu.nota = b.classList.contains('treure') ? null : Number(b.dataset.v);
+  if (b.classList.contains('treure')) editant.meu.nota = null;
+  else {
+    const i = Number(b.dataset.v), ara = editant.meu.nota;
+    editant.meu.nota = ara === i ? i - 0.5 : i;
+  }
   pintarEstrellesEdit();
 });
 
