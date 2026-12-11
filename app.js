@@ -2,7 +2,7 @@
 
 /* ===================== Protecció contra errors i versions barrejades ===================== */
 
-const VERSIO_APP = '16';
+const VERSIO_APP = '17';
 
 function netejarIRecarregar() {
   // Esborra els fitxers del programa guardats al mòbil (NO les dades dels llibres) i torna a carregar
@@ -81,7 +81,7 @@ function req(peticio) {
 
 const totsElsLlibres = () => tx('llibres', 'readonly', t => req(t.objectStore('llibres').getAll()));
 const idsAmbPortada = () => tx('portades', 'readonly', t => req(t.objectStore('portades').getAllKeys()));
-const desarLlibre = (ll) => tx('llibres', 'readwrite', t => { t.objectStore('llibres').put(ll); });
+const desarLlibre = (ll) => { ll.modificat = new Date().toISOString(); return tx('llibres', 'readwrite', t => { t.objectStore('llibres').put(ll); }); };
 const llegirPortada = (id) => tx('portades', 'readonly', t => req(t.objectStore('portades').get(id)));
 const desarPortada = (id, blob) => tx('portades', 'readwrite', t => { t.objectStore('portades').put(blob, id); });
 const esborrarLlibreBD = (id) => tx(['llibres', 'portades'], 'readwrite', t => {
@@ -99,6 +99,36 @@ let editant = null;               // còpia del llibre que s'edita
 let novaPortada = null;           // imatge triada al formulari
 let conversio = null;             // { vull: llibre } quan passem un llibre de "Vull" a la biblioteca
 let modeVista = llegirPreferencia('modeVista', 'quadricula');
+
+/* ----- Qui fa servir l'app: cada persona té les seves dades de lectura ----- */
+// Cada llibre té:
+//   propietat: 'Tinc' o 'Vull' (compartit)
+//   afegitPer: qui l'ha afegit ('nestor' o 'ale')
+//   lectors: { nestor: {estat, dataInici, dataFinal, nota}, ale: {...} }  (dades de cadascú)
+const PERSONES = { nestor: 'Néstor', ale: 'Ale' };
+let usuari = PERSONES[llegirPreferencia('usuari', '')] ? llegirPreferencia('usuari', '') : null;
+const nomDe = (u) => PERSONES[u] || '';
+const altra = () => Object.keys(PERSONES).find(u => u !== usuari);
+
+// Dades de lectura d'una persona (si no n'hi ha, el llibre és pendent)
+function lec(ll, u = usuari) {
+  return { estat: 'Pendent', dataInici: null, dataFinal: null, nota: null, ...((ll.lectors || {})[u] || {}) };
+}
+const esVull = (ll) => ll.propietat === 'Vull';
+// Text de l'estat tal com es veu (per a la persona actual)
+const estatText = (ll) => esVull(ll) ? 'Vull aconseguir-lo' : lec(ll).estat;
+
+// Converteix un llibre del format antic (estat, dates i nota al llibre) al nou. Les dades antigues són d'en Néstor.
+function migrar(ll) {
+  if (ll.propietat) return false;
+  ll.propietat = ll.estat === 'Vull aconseguir-lo' ? 'Vull' : 'Tinc';
+  if (ll.propietat === 'Vull') ll.afegitPer = 'nestor';
+  else ll.lectors = { nestor: { estat: ll.estat === 'Llegit' ? 'Llegit' : 'Pendent',
+    dataInici: ll.dataInici || null, dataFinal: ll.dataFinal || null, nota: ll.nota ?? null } };
+  if (!ll.afegitPer) ll.afegitPer = null;
+  delete ll.estat; delete ll.dataInici; delete ll.dataFinal; delete ll.nota;
+  return true;
+}
 
 const $ = (s) => document.querySelector(s);
 const colla = new Intl.Collator('ca', { sensitivity: 'base', numeric: true });
@@ -299,10 +329,17 @@ function cognom(ll) {
   return (parts[parts.length - 1] || '') + ' ' + a;
 }
 
+// Pestanyes: '' = Tots (els que tinc), 'Llegit', 'Pendent' (segons qui ets) i 'Vull' (a part)
+function aLaPestanya(ll, pestanya) {
+  if (pestanya === 'Vull') return esVull(ll);
+  if (esVull(ll)) return false;
+  return !pestanya || lec(ll).estat === pestanya;
+}
+
 function llibresFiltrats(ambEstat = true) {
   const t = normalitzar(filtre.text.trim());
   return llibres.filter(ll =>
-    (!ambEstat || !filtre.estat || ll.estat === filtre.estat) &&
+    (!ambEstat || aLaPestanya(ll, filtre.estat)) &&
     (!filtre.tipus || ll.tipus === filtre.tipus) &&
     (!filtre.categoria || (ll.categories || []).includes(filtre.categoria)) &&
     (!filtre.serie || ll.serie === filtre.serie) &&
@@ -315,8 +352,8 @@ function ordenar(llista) {
   return llista.sort((a, b) => {
     if (filtre.serie) return (a.numSerie ?? 9999) - (b.numSerie ?? 9999) || colla.compare(a.titol, b.titol);
     if (o === 'autor') return colla.compare(cognom(a), cognom(b)) || colla.compare(a.titol, b.titol);
-    if (o === 'nota') return (b.nota ?? -1) - (a.nota ?? -1) || colla.compare(a.titol, b.titol);
-    if (o === 'lectura') return (b.dataFinal || '').localeCompare(a.dataFinal || '') || colla.compare(a.titol, b.titol);
+    if (o === 'nota') return (lec(b).nota ?? -1) - (lec(a).nota ?? -1) || colla.compare(a.titol, b.titol);
+    if (o === 'lectura') return (lec(b).dataFinal || '').localeCompare(lec(a).dataFinal || '') || colla.compare(a.titol, b.titol);
     if (o === 'alta') return (b.dataAlta || '').localeCompare(a.dataAlta || '') || b.id.localeCompare(a.id);
     return colla.compare(a.titol, b.titol);
   });
@@ -355,7 +392,7 @@ function pintarLlista() {
   const base = llibresFiltrats(false);
   document.querySelectorAll('#pestanyes button').forEach(b => {
     const e = b.dataset.estat;
-    b.querySelector('span').textContent = base.filter(ll => !e || ll.estat === e).length;
+    b.querySelector('span').textContent = base.filter(ll => aLaPestanya(ll, e)).length;
     b.classList.toggle('actiu', e === filtre.estat);
   });
 
@@ -363,7 +400,7 @@ function pintarLlista() {
   pintarXips();
   $('#buit').hidden = llibres.length > 0;
   const graella = $('#graella');
-  $('#barra-vull').hidden = !(filtre.estat === 'Vull aconseguir-lo' && llibresFiltrats().length);
+  $('#barra-vull').hidden = !(filtre.estat === 'Vull' && llibresFiltrats().length);
   graella.classList.toggle('mode-llista', modeVista === 'llista');
   document.querySelectorAll('#commutador-vista button').forEach(b => b.classList.toggle('actiu', b.dataset.mode === modeVista));
   graella.innerHTML = '';
@@ -372,13 +409,15 @@ function pintarLlista() {
     const b = document.createElement('button');
     b.className = 'targeta';
     const serie = ll.serie ? ll.serie + (ll.numSerie != null ? ' #' + ll.numSerie : '') : '';
-    const marca = ll.estat === 'Llegit' ? '<span class="marca-llegit" aria-label="Llegit"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '';
+    const meu = lec(ll), vull = esVull(ll);
+    const qui = vull ? [ll.afegitPer ? 'Ho vol ' + nomDe(ll.afegitPer) : '', ll.recomanacio || ''].filter(Boolean).join(' · ') : '';
+    const marca = !vull && meu.estat === 'Llegit' ? '<span class="marca-llegit" aria-label="Llegit"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '';
     b.innerHTML = `<div class="coberta" data-id="${esc(ll.id)}"><div class="sense">${esc(ll.titol)}</div>${marca}</div>
       <div class="textos"><div class="t">${esc(ll.titol)}</div>
       <div class="a">${esc((ll.autors || []).join(', '))}</div>
       ${serie ? `<div class="s">${esc(serie)}</div>` : ''}
-      ${ll.estat === 'Vull aconseguir-lo' && ll.recomanacio ? `<div class="s">${esc(ll.recomanacio)}</div>` : ''}
-      ${ll.nota != null ? `<div class="e">${estrelles(ll.nota)}</div>` : ''}</div>`;
+      ${qui ? `<div class="s">${esc(qui)}</div>` : ''}
+      ${!vull && meu.nota != null ? `<div class="e">${estrelles(meu.nota)}</div>` : ''}</div>`;
     b.addEventListener('click', () => anarA('fitxa', { id: ll.id }));
     // Mantenir premut: recomanar
     b.addEventListener('contextmenu', e => { e.preventDefault(); recomanar(ll); });
@@ -445,9 +484,10 @@ async function crearTargeta(ll) {
     ctx.font = '42px system-ui, sans-serif'; ctx.fillStyle = '#6b7378';
     partirText(ctx, autors, W - 140).slice(0, 2).forEach(l => { ctx.fillText(l, W / 2, yt + 10); yt += 52; });
   }
-  if (ll.nota != null) {
+  const nota = esVull(ll) ? null : lec(ll).nota;
+  if (nota != null) {
     ctx.font = '56px system-ui, sans-serif'; ctx.fillStyle = '#e0a100';
-    ctx.fillText(estrelles(ll.nota), W / 2, Math.min(yt + 80, H - 40));
+    ctx.fillText(estrelles(nota), W / 2, Math.min(yt + 80, H - 40));
   }
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.88));
 }
@@ -485,7 +525,8 @@ on('#btn-compartir', 'click', async () => {
   const llista = ordenar(llibresFiltrats());
   const nom = filtre.tipus === 'Còmic' ? 'Còmics' : 'Llibres';
   const text = `${nom} que vull (${llista.length}):\n\n` +
-    llista.map(l => '• ' + l.titol + ((l.autors || []).length ? ' — ' + l.autors.join(', ') : '')).join('\n');
+    llista.map(l => '• ' + l.titol + ((l.autors || []).length ? ' — ' + l.autors.join(', ') : '')
+      + (l.afegitPer ? ` (${nomDe(l.afegitPer)})` : '')).join('\n');
   try {
     if (navigator.share) { await navigator.share({ title: nom + ' que vull', text }); return; }
     await navigator.clipboard.writeText(text);
@@ -542,12 +583,14 @@ on('#panell-filtres', 'click', e => { if (e.target === e.currentTarget) $('#pane
 async function pintarFitxa() {
   const ll = actual;
   const url = await urlPortada(ll.id);
+  const vull = esVull(ll), meu = lec(ll), seu = lec(ll, altra());
   const files = [
-    ['Estat', ll.estat],
+    ['Estat', estatText(ll)],
+    ['Ho vol', vull ? nomDe(ll.afegitPer) : ''],
     ['Tipus', ll.tipus + (ll.format === 'Ebook' ? ' (ebook)' : '')],
     ['Sèrie', ll.serie ? ll.serie + (ll.numSerie != null ? ' #' + ll.numSerie : '') : ''],
-    ['Començat', dataCurta(ll.dataInici)],
-    ['Acabat', dataCurta(ll.dataFinal)],
+    ['Començat', vull ? '' : dataCurta(meu.dataInici)],
+    ['Acabat', vull ? '' : dataCurta(meu.dataFinal)],
     ['Editorial', ll.editorial],
     ['Publicat', ll.dataPublicacio],
     ['Pàgines', ll.pagines],
@@ -558,13 +601,14 @@ async function pintarFitxa() {
 
   $('#fitxa').innerHTML = `
     ${url ? `<img class="portada-gran" src="${url}" alt="">` : ''}
-    ${ll.estat === 'Vull aconseguir-lo' ? '<button id="btn-ja-el-tinc" class="btn-principal ja-el-tinc">Ja el tinc</button>' : ''}
+    ${vull ? '<button id="btn-ja-el-tinc" class="btn-principal ja-el-tinc">Ja el tinc</button>' : ''}
     <h2>${esc(ll.titol)}</h2>
     <div class="autors">${esc((ll.autors || []).join(', '))}</div>
-    ${ll.nota != null ? `<div class="estrelles">${estrelles(ll.nota)}</div>` : ''}
+    ${!vull && meu.nota != null ? `<div class="estrelles">${estrelles(meu.nota)}</div>` : ''}
     <div>${(ll.categories || []).map(c => `<span class="etiqueta">${esc(c)}</span>`).join('')}</div>
     <button id="btn-recomanar" class="btn-secundari recomanar">Recomanar aquest llibre</button>
     <dl>${files.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    ${vull ? '' : `<div class="bloc"><b>${esc(nomDe(altra()))}</b>: ${esc(seu.estat.toLowerCase())}${seu.nota != null ? ' · ' + estrelles(seu.nota) : ''}${seu.dataFinal ? ' · acabat el ' + dataCurta(seu.dataFinal) : ''}</div>`}
     ${ll.comentari ? `<div class="bloc"><b>Comentari</b><br>${esc(ll.comentari).replace(/\n/g, '<br>')}</div>` : ''}
     ${ll.sinopsi ? `<div class="bloc">${esc(ll.sinopsi).replace(/\n/g, '<br>')}</div>` : ''}`;
 }
@@ -594,14 +638,14 @@ function presetNou() {
   if (conversio) {
     const v = conversio.vull;
     return { baix: { tipus: v.tipus, titol: v.titol, autors: v.autors, categories: v.categories, serie: v.serie,
-      numSerie: v.numSerie, comentari: v.comentari, recomanacio: v.recomanacio }, alt: { estat: 'Pendent' } };
+      numSerie: v.numSerie, comentari: v.comentari, recomanacio: v.recomanacio }, alt: { propietat: 'Tinc' } };
   }
-  return { baix: {}, alt: { estat: filtre.estat === 'Vull aconseguir-lo' ? 'Vull aconseguir-lo' : 'Pendent' } };
+  return { baix: {}, alt: { propietat: filtre.estat === 'Vull' ? 'Vull' : 'Tinc' } };
 }
 
 async function mateixaEdicio() {
   const v = conversio.vull; conversio = null;
-  v.estat = 'Pendent';
+  v.propietat = 'Tinc';
   v.dataAlta = new Date().toISOString().slice(0, 10);
   await desarLlibre(v);
   pintarLlista(); pintarFitxa();
@@ -675,7 +719,7 @@ on('#btn-isbn-manual', 'click', () => {
 async function afegirPerISBN(isbn, substituir, preset = {}) {
   const i13 = isbn13(isbn);
   const repetit = llibreAmbISBN(i13);
-  if (repetit && repetit.id !== conversio?.vull.id && !confirm(`Ja tens aquest llibre: «${repetit.titol}» (${repetit.estat}). Vols afegir-lo igualment?`)) {
+  if (repetit && repetit.id !== conversio?.vull.id && !confirm(`Ja tens aquest llibre: «${repetit.titol}» (${estatText(repetit)}). Vols afegir-lo igualment?`)) {
     anarA('fitxa', { id: repetit.id }, true);
     return;
   }
@@ -791,13 +835,16 @@ on('#btn-cercaweb-ma', 'click', () => {
 function obrirFormulari(ll, opcions = {}) {
   const nou = !ll;
   editant = ll ? JSON.parse(JSON.stringify(ll)) : {
-    id: 'n' + Date.now(), tipus: filtre.tipus, estat: 'Pendent', titol: '', autors: [], serie: null, numSerie: null,
+    id: 'n' + Date.now(), tipus: filtre.tipus, propietat: 'Tinc', afegitPer: usuari, lectors: {},
+    titol: '', autors: [], serie: null, numSerie: null,
     categories: [], format: 'Paper', dataPublicacio: null, editorial: null, pagines: null, isbn: null, sinopsi: null,
-    dataInici: null, dataFinal: null, nota: null, comentari: '', portada: null,
+    comentari: '', portada: null,
     dataAlta: new Date().toISOString().slice(0, 10), ocult: {}, recomanacio: null,
     ...presetNou().baix, ...(opcions.nou || {}), ...presetNou().alt, nou: true
   };
   delete editant.portadaUrl;
+  // Mentre s'edita, les dades de lectura de la persona actual es treballen a part
+  editant.meu = lec(editant);
   novaPortada = opcions.portada || null;
   const f = $('#form');
   f.reset();
@@ -818,8 +865,9 @@ function obrirFormulari(ll, opcions = {}) {
   $('#nou-autor').value = '';
   $('#llista-autors').innerHTML = totsElsAutors().map(x => `<option value="${esc(x)}">`).join('');
   pintarAutorsEdit();
-  f.tipus.value = e.tipus; f.format.value = e.format || 'Paper'; f.estat.value = e.estat;
-  f.dataInici.value = e.dataInici || ''; f.dataFinal.value = e.dataFinal || '';
+  f.tipus.value = e.tipus; f.format.value = e.format || 'Paper'; f.estat.value = esVull(e) ? 'Vull aconseguir-lo' : e.meu.estat;
+  f.dataInici.value = e.meu.dataInici || ''; f.dataFinal.value = e.meu.dataFinal || '';
+  document.querySelectorAll('.nom-usuari').forEach(s => { s.textContent = nomDe(usuari); });
   f.comentari.value = e.comentari || '';
   f.recomanacio.value = e.recomanacio || '';
   f.serie.value = e.serie || ''; f.numSerie.value = e.numSerie ?? '';
@@ -944,18 +992,18 @@ on('#nova-categoria', 'keydown', e => { if (e.key === 'Enter') { e.preventDefaul
 
 function pintarEstrellesEdit() {
   const cont = $('#form-estrelles');
-  const n = editant.nota || 0;
+  const n = editant.meu.nota || 0;
   cont.innerHTML = [1, 2, 3, 4, 5].map(i => {
     const ple = Math.max(0, Math.min(1, n - (i - 1))) * 100;
     return `<span class="estrella">☆<span class="ple" style="width:${ple}%">★</span>
       <button type="button" data-v="${i - 0.5}" aria-label="${i - 0.5} estrelles"></button>
       <button type="button" data-v="${i}" aria-label="${i} estrelles"></button></span>`;
-  }).join('') + `<button type="button" class="treure">${editant.nota != null ? 'Sense nota' : ''}</button>`;
+  }).join('') + `<button type="button" class="treure">${editant.meu.nota != null ? 'Sense nota' : ''}</button>`;
 }
 
 on('#form-estrelles', 'click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  editant.nota = b.classList.contains('treure') ? null : Number(b.dataset.v);
+  editant.meu.nota = b.classList.contains('treure') ? null : Number(b.dataset.v);
   pintarEstrellesEdit();
 });
 
@@ -1097,8 +1145,15 @@ on('#btn-desar', 'click', async () => {
   const e = editant;
   e.titol = f.titol.value.trim();
   if ($('#nou-autor').value.trim()) afegirAutorNou();   // per si s'ha escrit i no s'ha tocat Afegir
-  e.tipus = f.tipus.value; e.format = f.format.value; e.estat = f.estat.value;
-  e.dataInici = f.dataInici.value || null; e.dataFinal = f.dataFinal.value || null;
+  e.tipus = f.tipus.value; e.format = f.format.value;
+  e.propietat = f.estat.value === 'Vull aconseguir-lo' ? 'Vull' : 'Tinc';
+  // Dades de lectura: només les de la persona actual (les de l'altra no es toquen)
+  const meu = e.meu; delete e.meu;
+  e.lectors = { ...(e.lectors || {}) };
+  if (e.propietat === 'Tinc') {
+    e.lectors[usuari] = { estat: f.estat.value, dataInici: f.dataInici.value || null, dataFinal: f.dataFinal.value || null,
+      nota: meu.nota ?? null, modificat: new Date().toISOString() };
+  }
   e.comentari = f.comentari.value.trim();
   e.recomanacio = textONull(f.recomanacio.value);
   e.serie = textONull(f.serie.value);
@@ -1205,19 +1260,21 @@ const notaText = (n) => n == null ? '–' : n.toLocaleString('ca-ES', { maximumF
 function pintarEstadistiques() {
   if (estTipus === null) estTipus = filtre.tipus;
   document.querySelectorAll('#est-tipus button').forEach(b => b.classList.toggle('actiu', b.dataset.tipus === estTipus));
-  const tots = llibres.filter(l => l.tipus === estTipus);
+  // Les dades de lectura són les de la persona actual: es fa una còpia de cada llibre amb les seves dades
+  const delTipus = llibres.filter(l => l.tipus === estTipus);
+  const tots = delTipus.filter(l => !esVull(l)).map(l => ({ ...l, ...lec(l) }));
   const llegits = tots.filter(l => l.estat === 'Llegit');
   const n = (e) => tots.filter(l => l.estat === e).length;
   const ambPag = llegits.filter(l => l.pagines);
   const pagines = ambPag.reduce((s, l) => s + l.pagines, 0);
   const notes = llegits.filter(l => l.nota != null).map(l => l.nota);
-  let html = '';
+  let html = `<p class="nota">Dades de lectura de ${esc(nomDe(usuari))}.</p>`;
 
   // ---- Resum
   html += `<h3>Resum</h3><div class="xifres">
     <div><b>${fmt(llegits.length)}</b><span>llegits</span></div>
     <div><b>${fmt(n('Pendent'))}</b><span>pendents</span></div>
-    <div><b>${fmt(n('Vull aconseguir-lo'))}</b><span>per aconseguir</span></div>
+    <div><b>${fmt(delTipus.filter(esVull).length)}</b><span>per aconseguir</span></div>
     <div><b>${fmt(pagines)}</b><span>pàgines llegides</span></div>
     <div><b>${notaText(mitjana(notes))}</b><span>nota mitjana</span></div>
     <div><b>${fmt(tots.filter(l => l.format === 'Ebook').length)}</b><span>ebooks</span></div>
@@ -1358,6 +1415,7 @@ on('#autors-grups', 'click', async e => {
       const m = t.objectStore('llibres');
       afectats.forEach(l => {
         l.autors = [...new Set(l.autors.map(a => grup.includes(a) ? triat : a))];
+        l.modificat = new Date().toISOString();
         m.put(l);
       });
     });
@@ -1374,13 +1432,17 @@ function pintarMenu() {
   const n = llibres.length;
   const sense = llibres.filter(l => !ambPortada.has(l.id)).length;
   $('#menu-resum').textContent = `Tens ${n} llibres i còmics, ${n - sense} amb portada.`;
+  $('#menu-usuari').textContent = `Ets ${nomDe(usuari)}. Les teves dades de lectura (llegit, dates i nota) són només teves.`;
+  $('#btn-canviar-usuari').textContent = `No sóc ${nomDe(usuari)}: canviar a ${nomDe(altra())}`;
   $('#btn-senseportada').textContent = `Llibres sense portada (${sense})`;
   $('#btn-autors').textContent = `Autors repetits (${grupsAutors().length})`;
   $('#clau-google').value = clauGoogle();
   $('#estat-clau').textContent = clauGoogle() ? 'Google Books: activat.' : 'Google Books: no activat. Sense clau, molts llibres nous no es troben.';
 }
 
-on('#btn-exportar', 'click', async () => {
+on('#btn-exportar', 'click', () => ferCopia('biblioteca_copia'));
+
+async function ferCopia(nom) {
   try {
     carregant('Preparant la còpia...');
     const zip = new JSZip();
@@ -1396,13 +1458,14 @@ on('#btn-exportar', 'click', async () => {
     const avui = new Date().toISOString().slice(0, 10);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(contingut);
-    a.download = `biblioteca_copia_${avui}.zip`;
+    a.download = `${nom}_${avui}.zip`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     carregant(false);
     avis('Còpia desada a Baixades');
-  } catch (err) { carregant(false); avis('Error en fer la còpia: ' + err.message); }
-});
+    return true;
+  } catch (err) { carregant(false); avis('Error en fer la còpia: ' + err.message); return false; }
+}
 
 on('#fitxer-importar', 'change', async e => {
   const fitxer = e.target.files[0]; e.target.value = '';
@@ -1415,6 +1478,7 @@ on('#fitxer-importar', 'change', async e => {
     if (!fitxerDades) throw new Error('Aquest fitxer no és una còpia de la biblioteca (no té dades.json)');
     const dades = JSON.parse(await fitxerDades.async('string'));
     if (!Array.isArray(dades) || !dades.every(d => d && d.id && 'titol' in d)) throw new Error('El fitxer dades.json no té el format esperat');
+    dades.forEach(migrar);   // les còpies antigues passen al format nou (dades de lectura d'en Néstor)
 
     carregant('Esborrant les dades anteriors...');
     await tx(['llibres', 'portades'], 'readwrite', t => { t.objectStore('llibres').clear(); t.objectStore('portades').clear(); });
@@ -1448,6 +1512,53 @@ on('#fitxer-importar', 'change', async e => {
   }
 });
 
+/* ===================== Qui ets? ===================== */
+
+function triarUsuari(u) {
+  usuari = u; desarPreferencia('usuari', u);
+  $('#finestra-usuari').hidden = true;
+  pintarLlista();
+  if (!$('#vista-menu').hidden) pintarMenu();
+  if (!$('#vista-fitxa').hidden && actual) pintarFitxa();
+}
+
+on('#finestra-usuari', 'click', e => {
+  const b = e.target.closest('button[data-usuari]'); if (b) triarUsuari(b.dataset.usuari);
+});
+on('#btn-canviar-usuari', 'click', () => {
+  if (confirm(`Vols canviar a ${nomDe(altra())}? Veuràs les seves dades de lectura.`)) triarUsuari(altra());
+});
+
+/* ===================== Canvi de format de les dades (versió 17) ===================== */
+
+// Abans de la versió 17, l'estat, les dates i la nota eren del llibre. Ara són de cada persona.
+function migracioPendent() { return llibres.some(l => !l.propietat); }
+
+async function ferMigracio(ambCopia) {
+  $('#finestra-migracio').hidden = true;
+  if (ambCopia && !(await ferCopia('biblioteca_copia_abans_v17'))) {
+    if (!confirm('No s\'ha pogut fer la còpia. Vols convertir les dades igualment?')) { $('#finestra-migracio').hidden = false; return; }
+  }
+  carregant('Convertint les dades...');
+  try {
+    const canviats = llibres.filter(migrar);
+    await tx('llibres', 'readwrite', t => { const m = t.objectStore('llibres'); canviats.forEach(l => m.put(l)); });
+    carregant(false);
+    avis(`Fet: ${canviats.length} llibres convertits`);
+  } catch (err) {
+    carregant(false);
+    alert('No s\'ha pogut convertir: ' + err.message);
+    llibres = await totsElsLlibres();
+  }
+  pintarLlista();
+  if (!usuari) $('#finestra-usuari').hidden = false;
+}
+
+on('#btn-migrar-copia', 'click', () => ferMigracio(true));
+on('#btn-migrar-sense', 'click', () => {
+  if (confirm('Segur? Sense còpia no es pot tornar enrere.')) ferMigracio(false);
+});
+
 /* ===================== Inici ===================== */
 
 (async function inici() {
@@ -1459,6 +1570,8 @@ on('#fitxer-importar', 'change', async e => {
     alert('No s\'ha pogut obrir la base de dades del mòbil: ' + err.message);
   }
   history.replaceState({ v: 'llista', n: 0 }, '');
+  if (migracioPendent()) $('#finestra-migracio').hidden = false;
+  else if (!usuari) $('#finestra-usuari').hidden = false;
   pintarLlista();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

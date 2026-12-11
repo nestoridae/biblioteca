@@ -8,9 +8,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icona-192.png">
 <link rel="apple-touch-icon" href="icona-192.png">
-<link rel="stylesheet" href="estil.css?v=16">
+<link rel="stylesheet" href="estil.css?v=17">
 </head>
-<body data-versio="16">
+<body data-versio="17">
 
 <!-- LLISTA -->
 <section id="vista-llista" class="vista">
@@ -27,7 +27,7 @@
       <button data-estat="" class="actiu">Tots <span></span></button>
       <button data-estat="Llegit">Llegits <span></span></button>
       <button data-estat="Pendent">Pendents <span></span></button>
-      <button data-estat="Vull aconseguir-lo">Vull <span></span></button>
+      <button data-estat="Vull">Vull <span></span></button>
     </nav>
     <div class="filtres">
       <select id="ordre">
@@ -98,8 +98,8 @@
       <label>Tipus<select name="tipus"><option>Llibre</option><option>Còmic</option></select></label>
       <label>Format<select name="format"><option>Paper</option><option>Ebook</option></select></label>
     </div>
-    <label>Estat<select name="estat"><option>Llegit</option><option>Pendent</option><option>Vull aconseguir-lo</option></select></label>
-    <label>Nota</label>
+    <label>Estat <small>(<span class="nom-usuari"></span>)</small><select name="estat"><option>Llegit</option><option>Pendent</option><option>Vull aconseguir-lo</option></select></label>
+    <label>Nota <small>(<span class="nom-usuari"></span>)</small></label>
     <div id="form-estrelles" class="estrelles-edit"></div>
     <div class="dues">
       <label>Començat<input name="dataInici" type="date"></label>
@@ -216,6 +216,9 @@
   </header>
   <div class="menu">
     <p id="menu-resum"></p>
+    <p id="menu-usuari" class="nota"></p>
+    <button id="btn-canviar-usuari" class="btn-secundari"></button>
+    <p class="nota"></p>
     <button id="btn-estadistiques" class="btn-principal">Estadístiques</button>
     <p class="nota"></p>
     <button id="btn-senseportada" class="btn-secundari">Llibres sense portada</button>
@@ -235,7 +238,7 @@
       <button id="btn-desar-clau" class="btn-principal">Desar</button>
     </div>
     <p class="nota">La clau es guarda només en aquest mòbil.</p>
-    <p class="nota versio">Versió 16</p>
+    <p class="nota versio">Versió 17</p>
   </div>
 </section>
 
@@ -279,10 +282,32 @@
   </div>
 </div>
 
+<!-- Finestra: qui ets? -->
+<div id="finestra-usuari" class="fons-modal" hidden>
+  <div class="full">
+    <h3>Qui ets?</h3>
+    <p class="nota">Els llibres són de tots dos, però cadascú té les seves dades de lectura: llegit o pendent, dates i nota. Ho pots canviar més endavant des del menú ⋮.</p>
+    <button data-usuari="nestor" class="btn-principal">Néstor</button>
+    <p class="nota"></p>
+    <button data-usuari="ale" class="btn-principal">Ale</button>
+  </div>
+</div>
+
+<!-- Finestra: canvi de format de les dades -->
+<div id="finestra-migracio" class="fons-modal" hidden>
+  <div class="full">
+    <h3>Nova versió</h3>
+    <p class="nota">Ara cadascú té les seves dades de lectura (llegit o pendent, dates i nota), i els llibres de «Vull» van a part. Cal convertir les dades: tot el que hi ha ara de llegits, dates i notes passarà a ser d'en Néstor.</p>
+    <p class="nota">Primer es desarà una còpia de seguretat a Baixades, per si cal tornar enrere.</p>
+    <button id="btn-migrar-copia" class="btn-principal">Fer la còpia i convertir</button>
+    <button id="btn-migrar-sense" class="btn-text tancar">Convertir sense còpia</button>
+  </div>
+</div>
+
 <div id="carregant" class="carregant" hidden><div><p id="carregant-text">Un moment...</p></div></div>
 <div id="avis" class="avis" hidden></div>
 
-<script src="jszip.min.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="jszip.min.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
