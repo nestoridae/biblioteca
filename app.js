@@ -2,7 +2,7 @@
 
 /* ===================== Protecció contra errors i versions barrejades ===================== */
 
-const VERSIO_APP = '17';
+const VERSIO_APP = '18';
 
 function netejarIRecarregar() {
   // Esborra els fitxers del programa guardats al mòbil (NO les dades dels llibres) i torna a carregar
@@ -81,12 +81,16 @@ function req(peticio) {
 
 const totsElsLlibres = () => tx('llibres', 'readonly', t => req(t.objectStore('llibres').getAll()));
 const idsAmbPortada = () => tx('portades', 'readonly', t => req(t.objectStore('portades').getAllKeys()));
-const desarLlibre = (ll) => { ll.modificat = new Date().toISOString(); return tx('llibres', 'readwrite', t => { t.objectStore('llibres').put(ll); }); };
+const desarLlibre = (ll) => {
+  ll.modificat = new Date().toISOString();
+  return tx('llibres', 'readwrite', t => { t.objectStore('llibres').put(ll); }).then(() => marcarPendent(ll.id));
+};
 const llegirPortada = (id) => tx('portades', 'readonly', t => req(t.objectStore('portades').get(id)));
 const desarPortada = (id, blob) => tx('portades', 'readwrite', t => { t.objectStore('portades').put(blob, id); });
-const esborrarLlibreBD = (id) => tx(['llibres', 'portades'], 'readwrite', t => {
+const treureLlibreBD = (id) => tx(['llibres', 'portades'], 'readwrite', t => {
   t.objectStore('llibres').delete(id); t.objectStore('portades').delete(id);
 });
+const esborrarLlibreBD = (id) => treureLlibreBD(id).then(() => marcarEsborrat(id));
 
 /* ===================== Estat de l'app ===================== */
 
@@ -1166,6 +1170,8 @@ on('#btn-desar', 'click', async () => {
   try {
     if (novaPortada) {
       await desarPortada(e.id, novaPortada);
+      e.portadaModificada = new Date().toISOString();
+      const stamps = llegirJSONPref('sincPortades', {}); stamps[e.id] = e.portadaModificada; desarJSONPref('sincPortades', stamps);
       e.portada = 'portades/' + e.id + '.jpg';
       oblidarPortada(e.id);
       ambPortada.add(e.id);
@@ -1417,6 +1423,7 @@ on('#autors-grups', 'click', async e => {
         l.autors = [...new Set(l.autors.map(a => grup.includes(a) ? triat : a))];
         l.modificat = new Date().toISOString();
         m.put(l);
+        marcarPendent(l.id);
       });
     });
   } catch (err) { avis('No s\'ha pogut desar: ' + err.message); return; }
@@ -1437,6 +1444,8 @@ function pintarMenu() {
   $('#btn-senseportada').textContent = `Llibres sense portada (${sense})`;
   $('#btn-autors').textContent = `Autors repetits (${grupsAutors().length})`;
   $('#clau-google').value = clauGoogle();
+  $('#sinc-url').value = urlSinc(); $('#sinc-clau').value = clauSinc();
+  estatSinc();
   $('#estat-clau').textContent = clauGoogle() ? 'Google Books: activat.' : 'Google Books: no activat. Sense clau, molts llibres nous no es troben.';
 }
 
@@ -1501,6 +1510,10 @@ on('#fitxer-importar', 'change', async e => {
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
     llibres = dades;
     ambPortada = new Set(await idsAmbPortada());
+    // Per a la sincronització: tot el que s'ha importat s'ha d'enviar, i les portades no tenen data
+    const pendents = {}; dades.forEach(d => { pendents[d.id] = Date.now(); });
+    desarJSONPref('sincPendents', pendents); desarJSONPref('sincPortades', {});
+    programarSinc();
     carregant(false);
     pintarLlista();
     alert(`Importació feta: ${dades.length} llibres i còmics, ${fetes} portades.`);
@@ -1511,6 +1524,165 @@ on('#fitxer-importar', 'change', async e => {
     llibres = await totsElsLlibres(); ambPortada = new Set(await idsAmbPortada()); pintarLlista();
   }
 });
+
+/* ===================== Sincronització amb Google Drive ===================== */
+// Un programa al Drive d'en Néstor (Google Apps Script) guarda els llibres i les portades.
+// Cada mòbil li envia el que ha canviat i rep el que han canviat els altres.
+// Al mòbil es guarda (localStorage):
+//   sincUrl, sincClau: adreça i contrasenya del programa
+//   sincRev: fins a quin canvi del servidor tenim
+//   sincPendents: llibres canviats aquí que encara no s'han enviat
+//   sincEsborrats: llibres esborrats aquí que encara no s'han enviat
+//   sincPortades: data de la portada que hi ha a cada llibre en aquest mòbil
+
+const sinc = { enMarxa: false, altraVegada: false, temporitzador: null, text: '' };
+const urlSinc = () => llegirPreferencia('sincUrl', '').trim();
+const clauSinc = () => llegirPreferencia('sincClau', '').trim();
+function llegirJSONPref(clau, perDefecte) {
+  try { return JSON.parse(localStorage.getItem(clau)) ?? perDefecte; } catch { return perDefecte; }
+}
+const desarJSONPref = (clau, valor) => desarPreferencia(clau, JSON.stringify(valor));
+
+function marcarPendent(id) {
+  const p = llegirJSONPref('sincPendents', {}); p[id] = Date.now() + Math.random(); desarJSONPref('sincPendents', p);
+  programarSinc();
+}
+function marcarEsborrat(id) {
+  const e = llegirJSONPref('sincEsborrats', {}); e[id] = new Date().toISOString(); desarJSONPref('sincEsborrats', e);
+  const p = llegirJSONPref('sincPendents', {}); delete p[id]; desarJSONPref('sincPendents', p);
+  programarSinc();
+}
+function programarSinc(ms = 3000) {
+  if (!urlSinc() || !clauSinc()) return;
+  clearTimeout(sinc.temporitzador); sinc.temporitzador = setTimeout(() => sincronitzar(false), ms);
+}
+
+function estatSinc(text) {
+  if (text !== undefined) sinc.text = text;
+  const el = $('#estat-sinc'); if (!el) return;
+  if (!urlSinc() || !clauSinc()) { el.textContent = 'No activada. Cada mòbil té la seva còpia de la biblioteca.'; return; }
+  const darrera = llegirPreferencia('sincDarrera', '');
+  el.textContent = sinc.text || (darrera ? 'Última sincronització: ' + new Date(darrera).toLocaleString('ca') : 'Encara no s\'ha sincronitzat.');
+}
+
+async function cridarServidor(accio, dades) {
+  let r;
+  try {
+    r = await fetch(urlSinc(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ clau: clauSinc(), accio, ...dades }) });
+  } catch { throw new Error('No s\'ha pogut connectar amb el Drive (revisa l\'adreça i la connexió)'); }
+  if (!r.ok) throw new Error('El Drive respon amb error ' + r.status);
+  let j;
+  try { j = await r.json(); } catch { throw new Error('Resposta estranya del Drive: revisa l\'adreça i que la implementació sigui per a «Qualsevol usuari»'); }
+  if (j.error) throw new Error(j.error);
+  return j;
+}
+
+const blobABase64 = (blob) => new Promise((ok, ko) => {
+  const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1]); f.onerror = () => ko(f.error); f.readAsDataURL(blob);
+});
+function base64ABlob(b64, tipus) {
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: tipus || 'image/jpeg' });
+}
+
+async function sincronitzar(manual) {
+  if (!urlSinc() || !clauSinc()) { if (manual) avis('Primer cal posar l\'adreça i la contrasenya'); return; }
+  if (sinc.enMarxa) { sinc.altraVegada = true; return; }
+  if (!navigator.onLine) { estatSinc('Sense connexió: se sincronitzarà més tard.'); if (manual) avis('No hi ha connexió'); return; }
+  sinc.enMarxa = true; sinc.altraVegada = false;
+  estatSinc('Sincronitzant...');
+  let canvisAqui = 0, pujades = 0, baixades = 0;
+  try {
+    // 1. Llibres
+    const rev = Number(llegirPreferencia('sincRev', '0')) || 0;
+    const pendents = llegirJSONPref('sincPendents', {});
+    const esborrats = llegirJSONPref('sincEsborrats', {});
+    const enviar = rev === 0 ? llibres : llibres.filter(l => pendents[l.id] !== undefined);
+    const r = await cridarServidor('sincronitzar', { des: rev, llibres: enviar, esborrats });
+
+    const ara = llegirJSONPref('sincPendents', {});
+    // Si un llibre s'ha tornat a canviar aquí mentre s'enviava, no el trepitgem: s'enviarà la propera vegada
+    const nous = r.llibres.filter(l => ara[l.id] === undefined || ara[l.id] === pendents[l.id]);
+    const treure = r.esborrats.filter(id => llibres.some(l => l.id === id));
+    if (nous.length || treure.length) {
+      await tx(['llibres', 'portades'], 'readwrite', t => {
+        const m = t.objectStore('llibres'), mp = t.objectStore('portades');
+        nous.forEach(l => m.put(l));
+        treure.forEach(id => { m.delete(id); mp.delete(id); });
+      });
+      const perId = new Map(llibres.map(l => [l.id, l]));
+      nous.forEach(l => perId.set(l.id, l));
+      treure.forEach(id => { perId.delete(id); oblidarPortada(id); ambPortada.delete(id); });
+      llibres = [...perId.values()];
+      canvisAqui = nous.length + treure.length;
+    }
+    Object.keys(pendents).forEach(id => { if (ara[id] === pendents[id]) delete ara[id]; });
+    desarJSONPref('sincPendents', ara);
+    const esb = llegirJSONPref('sincEsborrats', {}); Object.keys(esborrats).forEach(id => delete esb[id]); desarJSONPref('sincEsborrats', esb);
+    desarPreferencia('sincRev', String(r.rev));
+    if (canvisAqui) pintarLlista();
+
+    // 2. Portades
+    const stamps = llegirJSONPref('sincPortades', {});
+    const ids = new Set(llibres.map(l => l.id));
+    const servidor = r.portades || {};
+    const aPujar = [...ambPortada].filter(id => ids.has(id) && (!(id in servidor) || (stamps[id] || '') > servidor[id]));
+    const aBaixar = Object.keys(servidor).filter(id => ids.has(id) && (!ambPortada.has(id) || servidor[id] > (stamps[id] || '')));
+    const total = aPujar.length + aBaixar.length;
+    for (let i = 0; i < aPujar.length; i += 8) {
+      estatSinc(`Pujant portades al Drive: ${i} de ${aPujar.length}...`);
+      const tros = [];
+      for (const id of aPujar.slice(i, i + 8)) {
+        const blob = await llegirPortada(id);
+        if (blob) tros.push({ id, stamp: stamps[id] || '', tipus: blob.type || 'image/jpeg', b64: await blobABase64(blob) });
+      }
+      const res = await cridarServidor('pujarPortades', { portades: tros });
+      pujades += res.desades.length;
+    }
+    for (let i = 0; i < aBaixar.length; i += 8) {
+      estatSinc(`Baixant portades del Drive: ${i} de ${aBaixar.length}...`);
+      const res = await cridarServidor('baixarPortades', { ids: aBaixar.slice(i, i + 8) });
+      for (const x of res.portades) {
+        await desarPortada(x.id, base64ABlob(x.b64, x.tipus));
+        stamps[x.id] = x.stamp; oblidarPortada(x.id); ambPortada.add(x.id);
+        baixades++;
+      }
+      desarJSONPref('sincPortades', stamps);
+    }
+    if (baixades) pintarLlista();
+    desarPreferencia('sincDarrera', new Date().toISOString());
+    estatSinc('');
+    if (manual || total) avis(canvisAqui || total ? `Sincronitzat: ${canvisAqui} llibres actualitzats, ${pujades} portades pujades, ${baixades} baixades` : 'Sincronitzat: no hi havia canvis');
+  } catch (err) {
+    estatSinc('Error en sincronitzar: ' + err.message);
+    if (manual) avis('Error en sincronitzar: ' + err.message);
+  } finally {
+    sinc.enMarxa = false;
+    if (!$('#vista-menu').hidden) pintarMenu();
+    if (sinc.altraVegada) programarSinc(500);
+  }
+}
+
+on('#btn-desar-sinc', 'click', async () => {
+  const url = $('#sinc-url').value.trim(), clau = $('#sinc-clau').value.trim();
+  if (url && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) {
+    avis('L\'adreça ha de començar per https://script.google.com/ i acabar en /exec'); return;
+  }
+  desarPreferencia('sincUrl', url); desarPreferencia('sincClau', clau);
+  if (!url || !clau) { estatSinc(''); pintarMenu(); avis('Sincronització desactivada'); return; }
+  try {
+    carregant('Comprovant la connexió amb el Drive...');
+    const r = await cridarServidor('prova', {});
+    carregant(false);
+    avis(`Connectat. Al Drive hi ha ${r.llibres} llibres.`);
+    sincronitzar(true);
+  } catch (err) { carregant(false); estatSinc(''); pintarMenu(); avis(err.message); }
+});
+on('#btn-sinc-ara', 'click', () => sincronitzar(true));
+window.addEventListener('online', () => programarSinc(1000));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') programarSinc(1000); });
 
 /* ===================== Qui ets? ===================== */
 
@@ -1552,6 +1724,7 @@ async function ferMigracio(ambCopia) {
   }
   pintarLlista();
   if (!usuari) $('#finestra-usuari').hidden = false;
+  programarSinc(1500);
 }
 
 on('#btn-migrar-copia', 'click', () => ferMigracio(true));
@@ -1571,7 +1744,10 @@ on('#btn-migrar-sense', 'click', () => {
   }
   history.replaceState({ v: 'llista', n: 0 }, '');
   if (migracioPendent()) $('#finestra-migracio').hidden = false;
-  else if (!usuari) $('#finestra-usuari').hidden = false;
+  else {
+    if (!usuari) $('#finestra-usuari').hidden = false;
+    programarSinc(1500);
+  }
   pintarLlista();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
